@@ -2,6 +2,7 @@
 
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import React, { useState, useEffect, useCallback, Suspense } from "react";
+import { Info } from "lucide-react";
 import StepRow from "@/components/StepRow";
 import BottomButton from "@/components/BottomButton";
 import runStyles from "../ProcessRun.module.css";
@@ -562,6 +563,15 @@ const ProcessStepPage = () => {
         {needsReservation ? (
           <div className={styles.panel}>
             <h3 className={styles.panelTitle}>Apartar materia prima del proceso</h3>
+            <div className={styles.info} role="note">
+              <Info size={18} className={styles.infoIcon} />
+              <div className={styles.infoBody}>
+                <p className={styles.infoTitle}>¿Cómo funciona el apartado de materia prima (FIFO)?</p>
+                <p className={styles.infoText}>
+                  Al apartar la materia prima se bloquea el stock necesario para todos los pasos del proceso. Conforme inicies cada paso, el inventario se descontará automáticamente de los lotes más antiguos primero (orden FIFO).
+                </p>
+              </div>
+            </div>
             {steps.map((s) =>
               (s.materials ?? []).map((m) => (
                 <div key={`${s.id}:${m.rawMaterialId}`} className={styles.panelRow}>

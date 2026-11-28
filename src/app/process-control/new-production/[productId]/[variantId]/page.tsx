@@ -2,8 +2,24 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import BottomButton from "@/components/BottomButton";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import styles from "./TemplateSelect.module.css";
+
+interface ApiVariant {
+  id: number | string;
+  name: string;
+}
+
+interface ApiTemplateSummary {
+  id: number;
+  name: string;
+  version: number;
+  isActive: boolean;
+}
+
+interface ApiTemplateDetail {
+  templateSteps?: Array<{ id: number }>;
+}
 
 interface TemplateOption {
   id: number;
@@ -30,8 +46,8 @@ const TemplateSelectPage = () => {
       // Variant name for the header (best-effort).
       const variantRes = await fetch(`/api/product-variants`, { credentials: "include" });
       if (variantRes.ok && mounted) {
-        const variants = await variantRes.json();
-        const variant = variants.find((v: any) => String(v.id) === stringVariantId);
+        const variants: ApiVariant[] = await variantRes.json();
+        const variant = variants.find((v) => String(v.id) === stringVariantId);
         if (variant) setVariantName(variant.name);
       }
 
@@ -44,17 +60,17 @@ const TemplateSelectPage = () => {
         if (mounted) setLoading(false);
         return;
       }
-      const list = await templatesRes.json();
+      const list: ApiTemplateSummary[] = await templatesRes.json();
 
       // Fetch step counts so the user can tell the processes apart.
       const detailed: TemplateOption[] = await Promise.all(
-        list.map(async (tpl: any) => {
+        list.map(async (tpl) => {
           let stepCount = 0;
           const detailRes = await fetch(`/api/process-templates/${tpl.id}`, {
             credentials: "include",
           });
           if (detailRes.ok) {
-            const detail = await detailRes.json();
+            const detail: ApiTemplateDetail = await detailRes.json();
             stepCount = (detail.templateSteps || []).length;
           }
           return {
@@ -90,7 +106,9 @@ const TemplateSelectPage = () => {
   if (loading) {
     return (
       <div className="page">
-        <p>Cargando procesos...</p>
+        <div className={styles.wrapper}>
+          <p className={styles.emptyText}>Cargando procesos...</p>
+        </div>
       </div>
     );
   }
@@ -98,15 +116,31 @@ const TemplateSelectPage = () => {
   if (templates.length === 0) {
     return (
       <div className="page">
-        <div className={styles.container}>
-          <h1>{variantName || "Producto"}</h1>
-          <p className={styles.emptyText}>
-            Esta variante no tiene procesos de producción configurados. Crea una plantilla
-            para poder ejecutar el proceso.
-          </p>
-          <BottomButton onClick={() => router.push("/process-control/new-process")}>
-            Crear proceso
-          </BottomButton>
+        <div className={styles.wrapper}>
+          <button
+            type="button"
+            className={styles.back}
+            onClick={() => router.push(`/process-control/new-production/${productId}`)}
+          >
+            <ChevronLeft size={18} />
+            Volver a variantes
+          </button>
+
+          <h1 className={styles.title}>{variantName || "Producto"}</h1>
+
+          <section className={`${styles.card} ${styles.emptyCard}`}>
+            <p className={styles.emptyText}>
+              Esta variante no tiene procesos de producción configurados. Crea una plantilla
+              para poder ejecutar el proceso.
+            </p>
+            <button
+              type="button"
+              className={styles.primaryButton}
+              onClick={() => router.push("/process-control/new-process")}
+            >
+              Crear proceso
+            </button>
+          </section>
         </div>
       </div>
     );
@@ -114,36 +148,56 @@ const TemplateSelectPage = () => {
 
   return (
     <div className="page">
-      <h1 className={styles.title}>{`Elige el proceso a ejecutar${variantName ? `: ${variantName}` : ""}`}</h1>
-      <div className={styles.container}>
-        {templates.map((tpl) => {
-          const disabled = !tpl.isActive || tpl.stepCount === 0;
-          return (
-            <div
-              key={tpl.id}
-              className={`${styles.card} ${disabled ? styles.cardDisabled : ""}`}
-              onClick={() => selectTemplate(tpl)}
-            >
-              <div className={styles.info}>
-                <span className={styles.name}>{tpl.name}</span>
-                <span className={styles.meta}>
-                  {`Versión ${tpl.version} · ${tpl.stepCount} ${
-                    tpl.stepCount === 1 ? "paso" : "pasos"
-                  }`}
-                  {tpl.stepCount === 0 ? " · sin pasos definidos" : ""}
-                </span>
-              </div>
-              <span
-                className={`${styles.badge} ${
-                  tpl.isActive ? styles.activeBadge : styles.inactiveBadge
-                }`}
+      <div className={styles.wrapper}>
+        <button
+          type="button"
+          className={styles.back}
+          onClick={() => router.push(`/process-control/new-production/${productId}`)}
+        >
+          <ChevronLeft size={18} />
+          Volver a variantes
+        </button>
+
+        <h1 className={styles.title}>
+          {variantName ? `Proceso para ${variantName}` : "Elegir proceso a ejecutar"}
+        </h1>
+
+        <p className={styles.sectionLabel}>Plantillas disponibles</p>
+
+        <div className={styles.list}>
+          {templates.map((tpl) => {
+            const disabled = !tpl.isActive || tpl.stepCount === 0;
+            return (
+              <button
+                key={tpl.id}
+                type="button"
+                disabled={disabled}
+                className={`${styles.card} ${disabled ? styles.cardDisabled : ""}`}
+                onClick={() => selectTemplate(tpl)}
               >
-                {tpl.isActive ? "Activa" : "Inactiva"}
-              </span>
-            </div>
-          );
-        })}
-        <BottomButton onClick={() => router.back()}>Volver</BottomButton>
+                <div className={styles.info}>
+                  <span className={styles.name}>{tpl.name}</span>
+                  <span className={styles.meta}>
+                    {`Versión ${tpl.version} · ${tpl.stepCount} ${
+                      tpl.stepCount === 1 ? "paso" : "pasos"
+                    }`}
+                    {tpl.stepCount === 0 ? " · sin pasos definidos" : ""}
+                  </span>
+                </div>
+                <div className={styles.rightMeta}>
+                  <span
+                    className={`${styles.badge} ${
+                      tpl.isActive ? styles.activeBadge : styles.inactiveBadge
+                    }`}
+                  >
+                    {tpl.isActive ? "Activa" : "Inactiva"}
+                  </span>
+                  {!disabled && <ChevronRight size={18} className={styles.chevron} />}
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

@@ -2,8 +2,10 @@
 
 import React, { useState, useEffect, Suspense } from "react";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
+import { AlertCircle, Info } from "lucide-react";
 import TextField from "@/components/TextField";
 import Button from "@/components/Button";
+import Modal from "@/components/Modal";
 import styles from "./ProcessResults.module.css";
 
 interface UnitOption {
@@ -57,6 +59,8 @@ const ProcessResultsContent: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [loadingRun, setLoadingRun] = useState(true);
   const [packagePreview, setPackagePreview] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [serverErrorModal, setServerErrorModal] = useState<string | null>(null);
 
   useEffect(() => {
     const persisted = window.localStorage.getItem(PACKAGE_TYPES_STORAGE_KEY);
@@ -220,6 +224,7 @@ const ProcessResultsContent: React.FC = () => {
   }, [productQty, wasteQty, selectedUnitId, wasteUnitId, units]);
 
   const handleAddPackageType = () => {
+    setFormError(null);
     const trimmed = newPackageType.trim();
     if (trimmed && !packageTypes.includes(trimmed)) {
       setPackageTypes((prev) => [...prev, trimmed]);
@@ -230,6 +235,7 @@ const ProcessResultsContent: React.FC = () => {
   };
 
   const handleClearPackaging = () => {
+    setFormError(null);
     setWasPackaged(false);
     setPackageType("");
     setContentPerPackage("");
@@ -241,9 +247,10 @@ const ProcessResultsContent: React.FC = () => {
       return;
     }
     if (DEFAULT_PACKAGE_TYPES.includes(packageType)) {
-      alert("No se puede eliminar un tipo de empaque base.");
+      setFormError("No se puede eliminar un tipo de empaque base.");
       return;
     }
+    setFormError(null);
     setPackageTypes((prev) => prev.filter((item) => item !== packageType));
     setPackageType("");
   };
@@ -281,8 +288,10 @@ const ProcessResultsContent: React.FC = () => {
   };
 
   const handleFinishProcess = async () => {
+    setFormError(null);
+
     if (!processRunId) {
-      alert(
+      setFormError(
         "No se encontró el proceso activo. Regresa a Control de procesos y vuelve a abrir esta tarea."
       );
       return;
@@ -292,26 +301,26 @@ const ProcessResultsContent: React.FC = () => {
 
     const productError = validatePositiveNumber(finalQty, "La cantidad de producto");
     if (productError) {
-      alert(productError);
+      setFormError(productError);
       return;
     }
 
     if (!selectedUnitId) {
-      alert("Selecciona la unidad de medida del producto final.");
+      setFormError("Selecciona la unidad de medida del producto final.");
       return;
     }
 
     if (wasteQty) {
       const wasteError = validatePositiveNumber(wasteQty, "La merma");
       if (wasteError) {
-        alert(wasteError);
+        setFormError(wasteError);
         return;
       }
     }
 
     if (wasPackaged) {
       if (!packageType) {
-        alert("Selecciona el tipo de empaque.");
+        setFormError("Selecciona el tipo de empaque.");
         return;
       }
 
@@ -320,12 +329,12 @@ const ProcessResultsContent: React.FC = () => {
         "El contenido por empaque"
       );
       if (contentError) {
-        alert(contentError);
+        setFormError(contentError);
         return;
       }
 
       if (!packageContentUnitId) {
-        alert("Selecciona la unidad del contenido por empaque.");
+        setFormError("Selecciona la unidad del contenido por empaque.");
         return;
       }
     }
@@ -364,11 +373,11 @@ const ProcessResultsContent: React.FC = () => {
         router.push("/process-control");
       } else {
         const err = await res.json().catch(() => ({}));
-        alert(err.error || "Error al finalizar el proceso");
+        setServerErrorModal(err.error || "Error al finalizar el proceso.");
       }
     } catch (e) {
       console.error("Error finishing process:", e);
-      alert("Error al finalizar el proceso");
+      setServerErrorModal("Error al finalizar el proceso.");
     } finally {
       setSaving(false);
     }
@@ -378,9 +387,35 @@ const ProcessResultsContent: React.FC = () => {
 
   return (
     <div className="page">
+      <Modal
+        open={Boolean(serverErrorModal)}
+        title="No se pudo finalizar el proceso"
+        message={serverErrorModal ?? ""}
+        onlyConfirm
+        danger
+        onConfirm={() => setServerErrorModal(null)}
+      />
+
       <div className={styles.container}>
         <h1 className={styles.title}>Resultados</h1>
         {variantName && <p className={styles.variantName}>{variantName}</p>}
+
+        {formError && (
+          <div className={styles.errorBanner} role="alert">
+            <AlertCircle size={18} strokeWidth={2.2} />
+            <span>{formError}</span>
+          </div>
+        )}
+
+        <div className={styles.info} role="note">
+          <Info size={18} className={styles.infoIcon} />
+          <div className={styles.infoBody}>
+            <p className={styles.infoTitle}>Cálculo de cantidad resultante y empaques</p>
+            <p className={styles.infoText}>
+              La cantidad resultante se calcula automáticamente como Producto obtenido − Merma (convertida a la unidad de salida). Si activas Empaque, el sistema estima el total de empaques dividiendo la cantidad entre el contenido por empaque.
+            </p>
+          </div>
+        </div>
 
         <div className={styles.field}>
           <label className={styles.label}>Peso final o producto obtenido</label>
@@ -391,13 +426,19 @@ const ProcessResultsContent: React.FC = () => {
               step="0.001"
               className={styles.qtyInput}
               value={productQty}
-              onChange={(e) => setProductQty(e.target.value)}
+              onChange={(e) => {
+                setProductQty(e.target.value);
+                if (formError) setFormError(null);
+              }}
               placeholder="Cantidad"
             />
             <select
               className={styles.unitSelect}
               value={selectedUnitId ?? ""}
-              onChange={(e) => setSelectedUnitId(parseInt(e.target.value) || null)}
+              onChange={(e) => {
+                setSelectedUnitId(parseInt(e.target.value, 10) || null);
+                if (formError) setFormError(null);
+              }}
             >
               <option value="">Unidad</option>
               {units.map((u) => (
@@ -415,7 +456,10 @@ const ProcessResultsContent: React.FC = () => {
             <input
               type="checkbox"
               checked={wasPackaged}
-              onChange={(e) => setWasPackaged(e.target.checked)}
+              onChange={(e) => {
+                setWasPackaged(e.target.checked);
+                if (formError) setFormError(null);
+              }}
             />
             Se empaquetó el producto
           </label>
@@ -437,7 +481,10 @@ const ProcessResultsContent: React.FC = () => {
                 <select
                   className={styles.unitSelect}
                   value={packageType}
-                  onChange={(e) => setPackageType(e.target.value)}
+                  onChange={(e) => {
+                    setPackageType(e.target.value);
+                    if (formError) setFormError(null);
+                  }}
                 >
                   <option value="">Seleccionar...</option>
                   {packageTypes.map((pt) => (
@@ -488,13 +535,19 @@ const ProcessResultsContent: React.FC = () => {
                   step="0.001"
                   className={styles.qtyInput}
                   value={contentPerPackage}
-                  onChange={(e) => setContentPerPackage(e.target.value)}
+                  onChange={(e) => {
+                    setContentPerPackage(e.target.value);
+                    if (formError) setFormError(null);
+                  }}
                   placeholder="Ej: 250"
                 />
                 <select
                   className={styles.unitSelect}
                   value={packageContentUnitId ?? ""}
-                  onChange={(e) => setPackageContentUnitId(parseInt(e.target.value) || null)}
+                  onChange={(e) => {
+                    setPackageContentUnitId(parseInt(e.target.value, 10) || null);
+                    if (formError) setFormError(null);
+                  }}
                 >
                   <option value="">Unidad</option>
                   {units.map((u) => (
@@ -519,13 +572,19 @@ const ProcessResultsContent: React.FC = () => {
               step="0.001"
               className={styles.qtyInput}
               value={wasteQty}
-              onChange={(e) => setWasteQty(e.target.value)}
+              onChange={(e) => {
+                setWasteQty(e.target.value);
+                if (formError) setFormError(null);
+              }}
               placeholder="Cantidad"
             />
             <select
               className={styles.unitSelect}
               value={wasteUnitId ?? ""}
-              onChange={(e) => setWasteUnitId(parseInt(e.target.value) || null)}
+              onChange={(e) => {
+                setWasteUnitId(parseInt(e.target.value, 10) || null);
+                if (formError) setFormError(null);
+              }}
             >
               <option value="">Unidad</option>
               {units.map((u) => (
@@ -547,7 +606,10 @@ const ProcessResultsContent: React.FC = () => {
                 step="0.001"
                 className={styles.qtyInput}
                 value={resultantQty}
-                onChange={(e) => setResultantQty(e.target.value)}
+                onChange={(e) => {
+                  setResultantQty(e.target.value);
+                  if (formError) setFormError(null);
+                }}
                 placeholder="Cantidad"
               />
               <select className={styles.unitSelect} value={selectedUnitId ?? ""} disabled>

@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronLeft, ChevronUp, X } from "lucide-react";
+import Modal from "@/components/Modal";
 import styles from "./Templates.module.css";
 
 interface StepRequiredMaterial {
@@ -55,6 +56,12 @@ const TemplatesPage = () => {
     const [showNewTemplate, setShowNewTemplate] = useState(false);
     const [showNewStep, setShowNewStep] = useState<number | null>(null);
 
+    // Inline error & confirmation states
+    const [newTemplateError, setNewTemplateError] = useState<string | null>(null);
+    const [stepError, setStepError] = useState<string | null>(null);
+    const [stepToDelete, setStepToDelete] = useState<number | null>(null);
+    const [deletingStep, setDeletingStep] = useState(false);
+
     // New template form
     const [newTplVariantId, setNewTplVariantId] = useState("");
     const [newTplName, setNewTplName] = useState("");
@@ -96,11 +103,11 @@ const TemplatesPage = () => {
     const loadTemplates = useCallback(async () => {
         const res = await fetch("/api/process-templates", { credentials: "include" });
         if (!res.ok) return;
-        const data = await res.json();
+        const data: Array<Omit<Template, "templateSteps">> = await res.json();
 
         // Load detail for each template to get steps
         const detailed: Template[] = await Promise.all(
-            data.map(async (tpl: any) => {
+            data.map(async (tpl) => {
                 const detailRes = await fetch(`/api/process-templates/${tpl.id}`, { credentials: "include" });
                 if (detailRes.ok) {
                     return await detailRes.json();
@@ -137,6 +144,7 @@ const TemplatesPage = () => {
     }, []);
 
     useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         loadTemplates();
         loadVariants();
         loadCategories();
@@ -198,6 +206,8 @@ const TemplatesPage = () => {
             const category = await res.json();
             setCategories((prev) => [...prev, category]);
             setNewCategoryId(String(category.id));
+            setNewProductSku("");
+            setSkuHint(null);
             setShowCreateCategory(false);
             setNewCategoryName("");
         } catch (err) {
@@ -282,77 +292,108 @@ const TemplatesPage = () => {
     };
 
     const handleCreateTemplate = async () => {
-        if (!newTplVariantId || !newTplName.trim()) return;
-        const res = await fetch("/api/process-templates", {
-            method: "POST",
-            credentials: "include",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                productVariantId: parseInt(newTplVariantId),
-                name: newTplName.trim(),
-                isActive: true,
-            }),
-        });
-        if (res.ok) {
-            setShowNewTemplate(false);
-            setNewTplName("");
-            setNewTplVariantId("");
-            loadTemplates();
-        } else {
-            const err = await res.json().catch(() => ({}));
-            alert(err.error || "Error al crear plantilla");
+        setNewTemplateError(null);
+        if (!newTplVariantId) {
+            setNewTemplateError("Selecciona una variante de producto.");
+            return;
+        }
+        if (!newTplName.trim()) {
+            setNewTemplateError("El nombre de la plantilla es obligatorio.");
+            return;
+        }
+
+        try {
+            const res = await fetch("/api/process-templates", {
+                method: "POST",
+                credentials: "include",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    productVariantId: parseInt(newTplVariantId, 10),
+                    name: newTplName.trim(),
+                    isActive: true,
+                }),
+            });
+            if (res.ok) {
+                setShowNewTemplate(false);
+                setNewTplName("");
+                setNewTplVariantId("");
+                loadTemplates();
+            } else {
+                const err = await res.json().catch(() => ({}));
+                setNewTemplateError(err.error || "Error al crear plantilla.");
+            }
+        } catch {
+            setNewTemplateError("Error de conexión al crear la plantilla.");
         }
     };
 
     const handleToggleActive = async (tpl: Template) => {
-        await fetch(`/api/process-templates/${tpl.id}`, {
-            method: "PUT",
-            credentials: "include",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                productVariantId: tpl.productVariantId,
-                name: tpl.name,
-                isActive: !tpl.isActive,
-            }),
-        });
-        loadTemplates();
+        setStepError(null);
+        try {
+            const res = await fetch(`/api/process-templates/${tpl.id}`, {
+                method: "PUT",
+                credentials: "include",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    productVariantId: tpl.productVariantId,
+                    name: tpl.name,
+                    isActive: !tpl.isActive,
+                }),
+            });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                setStepError(err.error || "No se pudo cambiar el estado de la plantilla.");
+                return;
+            }
+            loadTemplates();
+        } catch {
+            setStepError("Error de conexión al actualizar el estado de la plantilla.");
+        }
     };
 
     const handleAddStep = async (templateId: number) => {
-        if (!newStepName.trim()) return;
+        setStepError(null);
+        if (!newStepName.trim()) {
+            setStepError("El nombre del paso es obligatorio.");
+            return;
+        }
 
-        // Find the template to get processTemplateId for the step
         const tpl = templates.find((t) => t.id === templateId);
         if (!tpl) return;
 
-        const res = await fetch(`/api/templates/${templateId}/steps`, {
-            method: "POST",
-            credentials: "include",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                processTemplateId: templateId,
-                name: newStepName.trim(),
-                idealDurationMin: newStepDuration ? parseInt(newStepDuration) : null,
-                instructions: newStepInstructions.trim() || null,
-                requiresInput: newStepRequiresInput,
-                materials: materialsPayload(newStepMaterials),
-            }),
-        });
-        if (res.ok) {
-            setShowNewStep(null);
-            setNewStepName("");
-            setNewStepDuration("");
-            setNewStepInstructions("");
-            setNewStepRequiresInput(false);
-            setNewStepMaterials([]);
-            loadTemplates();
-        } else {
-            const err = await res.json().catch(() => ({}));
-            alert(err.error || "Error al agregar paso");
+        try {
+            const res = await fetch(`/api/templates/${templateId}/steps`, {
+                method: "POST",
+                credentials: "include",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    processTemplateId: templateId,
+                    name: newStepName.trim(),
+                    idealDurationMin: newStepDuration ? parseInt(newStepDuration, 10) : null,
+                    instructions: newStepInstructions.trim() || null,
+                    requiresInput: newStepRequiresInput,
+                    materials: materialsPayload(newStepMaterials),
+                }),
+            });
+            if (res.ok) {
+                setShowNewStep(null);
+                setNewStepName("");
+                setNewStepDuration("");
+                setNewStepInstructions("");
+                setNewStepRequiresInput(false);
+                setNewStepMaterials([]);
+                loadTemplates();
+            } else {
+                const err = await res.json().catch(() => ({}));
+                setStepError(err.error || "Error al agregar paso.");
+            }
+        } catch {
+            setStepError("Error de conexión al agregar el paso.");
         }
     };
 
     const handleStartEditStep = (step: TemplateStep) => {
+        setStepError(null);
         setEditingStepId(step.id);
         setEditStepName(step.name);
         setEditStepDuration(step.idealDurationMin?.toString() || "");
@@ -367,35 +408,64 @@ const TemplatesPage = () => {
         );
     };
 
-    const handleSaveStep = async (step: TemplateStep) => {
-        const res = await fetch(`/api/template-steps/${step.id}`, {
-            method: "PUT",
-            credentials: "include",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                processTemplateId: step.position, // Keep existing
-                name: editStepName.trim(),
-                position: step.position,
-                idealDurationMin: editStepDuration ? parseInt(editStepDuration) : null,
-                instructions: editStepInstructions.trim() || null,
-                requiresInput: editStepRequiresInput,
-                materials: materialsPayload(editStepMaterials),
-            }),
-        });
-        if (res.ok) {
-            setEditingStepId(null);
-            setEditStepMaterials([]);
-            loadTemplates();
+    const handleSaveStep = async (templateId: number, step: TemplateStep) => {
+        setStepError(null);
+        if (!editStepName.trim()) {
+            setStepError("El nombre del paso es obligatorio.");
+            return;
+        }
+
+        try {
+            const res = await fetch(`/api/template-steps/${step.id}`, {
+                method: "PUT",
+                credentials: "include",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    processTemplateId: templateId,
+                    name: editStepName.trim(),
+                    position: step.position,
+                    idealDurationMin: editStepDuration ? parseInt(editStepDuration, 10) : null,
+                    instructions: editStepInstructions.trim() || null,
+                    requiresInput: editStepRequiresInput,
+                    materials: materialsPayload(editStepMaterials),
+                }),
+            });
+            if (res.ok) {
+                setEditingStepId(null);
+                setEditStepMaterials([]);
+                loadTemplates();
+            } else {
+                const err = await res.json().catch(() => ({}));
+                setStepError(err.error || "Error al guardar los cambios del paso.");
+            }
+        } catch {
+            setStepError("Error de conexión al guardar los cambios del paso.");
         }
     };
 
-    const handleDeleteStep = async (stepId: number) => {
-        if (!confirm("¿Eliminar este paso?")) return;
-        await fetch(`/api/template-steps/${stepId}`, {
-            method: "DELETE",
-            credentials: "include",
-        });
-        loadTemplates();
+    const confirmDeleteStep = async () => {
+        if (stepToDelete === null) return;
+        setStepError(null);
+        setDeletingStep(true);
+        try {
+            const res = await fetch(`/api/template-steps/${stepToDelete}`, {
+                method: "DELETE",
+                credentials: "include",
+            });
+            if (res.status === 403) {
+                setStepError("Solo un administrador puede eliminar pasos.");
+            } else if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                setStepError(err.error || "Error al eliminar el paso.");
+            } else {
+                await loadTemplates();
+            }
+        } catch {
+            setStepError("Error de conexión al eliminar el paso.");
+        } finally {
+            setStepToDelete(null);
+            setDeletingStep(false);
+        }
     };
 
     const getVariantLabel = (tpl: Template) => {
@@ -472,6 +542,19 @@ const TemplatesPage = () => {
 
     return (
         <div className="page">
+            <Modal
+                open={stepToDelete !== null}
+                title="Eliminar paso"
+                message="¿Seguro que deseas eliminar este paso de la plantilla? Esta acción no se puede deshacer."
+                confirmText={deletingStep ? "Eliminando..." : "Eliminar"}
+                cancelText="Cancelar"
+                danger
+                onCancel={() => {
+                    if (!deletingStep) setStepToDelete(null);
+                }}
+                onConfirm={confirmDeleteStep}
+            />
+
             <div className={styles.wrapper}>
                 <button
                     type="button"
@@ -487,7 +570,10 @@ const TemplatesPage = () => {
                     <button
                         type="button"
                         className={styles.inlineButton}
-                        onClick={() => setShowNewTemplate(!showNewTemplate)}
+                        onClick={() => {
+                            setNewTemplateError(null);
+                            setShowNewTemplate(!showNewTemplate);
+                        }}
                     >
                         + Nueva plantilla
                     </button>
@@ -505,7 +591,10 @@ const TemplatesPage = () => {
                                 <select
                                     id="plantilla-variante"
                                     value={newTplVariantId}
-                                    onChange={(e) => setNewTplVariantId(e.target.value)}
+                                    onChange={(e) => {
+                                        setNewTplVariantId(e.target.value);
+                                        if (newTemplateError) setNewTemplateError(null);
+                                    }}
                                     className={styles.select}
                                 >
                                     <option value="">Seleccionar...</option>
@@ -647,17 +736,29 @@ const TemplatesPage = () => {
                                 <input
                                     id="plantilla-nombre"
                                     value={newTplName}
-                                    onChange={(e) => setNewTplName(e.target.value)}
+                                    onChange={(e) => {
+                                        setNewTplName(e.target.value);
+                                        if (newTemplateError) setNewTemplateError(null);
+                                    }}
                                     placeholder="Ej: Proceso estándar v1"
                                     className={styles.input}
                                 />
                             </div>
 
+                            {newTemplateError && (
+                                <div className={styles.field}>
+                                    <p className={styles.error} role="alert">{newTemplateError}</p>
+                                </div>
+                            )}
+
                             <div className={`${styles.field} ${styles.formActions}`}>
                                 <button
                                     type="button"
                                     className={styles.inlineButton}
-                                    onClick={() => setShowNewTemplate(false)}
+                                    onClick={() => {
+                                        setNewTemplateError(null);
+                                        setShowNewTemplate(false);
+                                    }}
                                 >
                                     Cancelar
                                 </button>
@@ -686,7 +787,10 @@ const TemplatesPage = () => {
                         <button
                             type="button"
                             className={styles.templateHead}
-                            onClick={() => setExpandedId(expandedId === tpl.id ? null : tpl.id)}
+                            onClick={() => {
+                                setStepError(null);
+                                setExpandedId(expandedId === tpl.id ? null : tpl.id);
+                            }}
                             aria-expanded={expandedId === tpl.id}
                         >
                             <span className={styles.templateInfo}>
@@ -715,6 +819,10 @@ const TemplatesPage = () => {
                                     </button>
                                 </div>
 
+                                {stepError && (
+                                    <p className={styles.error} role="alert">{stepError}</p>
+                                )}
+
                                 {tpl.templateSteps?.length === 0 && (
                                     <p className={styles.empty}>Sin pasos definidos.</p>
                                 )}
@@ -734,7 +842,10 @@ const TemplatesPage = () => {
                                                             <input
                                                                 id={`editar-${step.id}-nombre`}
                                                                 value={editStepName}
-                                                                onChange={(e) => setEditStepName(e.target.value)}
+                                                                onChange={(e) => {
+                                                                    setEditStepName(e.target.value);
+                                                                    if (stepError) setStepError(null);
+                                                                }}
                                                                 className={styles.input}
                                                                 placeholder="Nombre del paso"
                                                             />
@@ -770,8 +881,23 @@ const TemplatesPage = () => {
                                                         </label>
                                                         {renderMaterialsEditor(editStepMaterials, setEditStepMaterials)}
                                                         <div className={styles.formActions}>
-                                                            <button type="button" className={styles.inlineButton} onClick={() => setEditingStepId(null)}>Cancelar</button>
-                                                            <button type="button" className={styles.primaryButton} onClick={() => handleSaveStep(step)}>Guardar</button>
+                                                            <button
+                                                                type="button"
+                                                                className={styles.inlineButton}
+                                                                onClick={() => {
+                                                                    setStepError(null);
+                                                                    setEditingStepId(null);
+                                                                }}
+                                                            >
+                                                                Cancelar
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                className={styles.primaryButton}
+                                                                onClick={() => handleSaveStep(tpl.id, step)}
+                                                            >
+                                                                Guardar
+                                                            </button>
                                                         </div>
                                                     </div>
                                                 ) : (
@@ -789,7 +915,16 @@ const TemplatesPage = () => {
                                                         </div>
                                                         <div className={styles.stepActions}>
                                                             <button type="button" className={styles.linkButton} onClick={() => handleStartEditStep(step)}>Editar</button>
-                                                            <button type="button" className={styles.dangerLink} onClick={() => handleDeleteStep(step.id)}>Eliminar</button>
+                                                            <button
+                                                                type="button"
+                                                                className={styles.dangerLink}
+                                                                onClick={() => {
+                                                                    setStepError(null);
+                                                                    setStepToDelete(step.id);
+                                                                }}
+                                                            >
+                                                                Eliminar
+                                                            </button>
                                                         </div>
                                                     </div>
                                                 )}
@@ -807,7 +942,10 @@ const TemplatesPage = () => {
                                             <input
                                                 id={`nuevo-${tpl.id}-nombre`}
                                                 value={newStepName}
-                                                onChange={(e) => setNewStepName(e.target.value)}
+                                                onChange={(e) => {
+                                                    setNewStepName(e.target.value);
+                                                    if (stepError) setStepError(null);
+                                                }}
                                                 className={styles.input}
                                                 placeholder="Nombre del paso"
                                             />
@@ -843,12 +981,34 @@ const TemplatesPage = () => {
                                         </label>
                                         {renderMaterialsEditor(newStepMaterials, setNewStepMaterials)}
                                         <div className={styles.formActions}>
-                                            <button type="button" className={styles.inlineButton} onClick={() => setShowNewStep(null)}>Cancelar</button>
-                                            <button type="button" className={styles.primaryButton} onClick={() => handleAddStep(tpl.id)}>Agregar</button>
+                                            <button
+                                                type="button"
+                                                className={styles.inlineButton}
+                                                onClick={() => {
+                                                    setStepError(null);
+                                                    setShowNewStep(null);
+                                                }}
+                                            >
+                                                Cancelar
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className={styles.primaryButton}
+                                                onClick={() => handleAddStep(tpl.id)}
+                                            >
+                                                Agregar
+                                            </button>
                                         </div>
                                     </div>
                                 ) : (
-                                    <button type="button" className={styles.addStepButton} onClick={() => setShowNewStep(tpl.id)}>
+                                    <button
+                                        type="button"
+                                        className={styles.addStepButton}
+                                        onClick={() => {
+                                            setStepError(null);
+                                            setShowNewStep(tpl.id);
+                                        }}
+                                    >
                                         + Agregar paso
                                     </button>
                                 )}
