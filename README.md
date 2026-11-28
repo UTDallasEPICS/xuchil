@@ -123,6 +123,15 @@ Open `/api/health` on the deployed host. It reports whether `SESSION_SECRET` is 
 | `502`, timeout, or blank page | Build/start failure, wrong port, or platform health check |
 | `500` on login | SQLite not initialized, missing migrations/seed, or non-persistent database |
 
+## Documentación y Capacitación
+
+### Manuales de capacitación para usuarios finales
+- [Manual del Operador](docs/manual-operador.pdf) — Guía práctica paso a paso para operadores de planta: acceso, consulta y entradas de inventario, control de producción con cronómetro, registro de resultados y seguimiento de pedidos.
+- [Manual del Administrador](docs/manual-administrador.pdf) — Guía para administradores dentro de la aplicación: alta y vigencia de personal permanente y temporal, registro de materias primas y productos, configuración de plantillas, bitácora global y cancelación de pedidos.
+
+### Documentación técnica (desarrolladores)
+- [Guía Técnica y Flujo del Fork](docs/guia-tecnica-fork.pdf) — Arquitectura, modelos Prisma, reglas FIFO, scripts administrativos por consola, comandos de inicialización/verificación y flujo Git (`origin` vs. `upstream`).
+
 ## Learn More
 
 ### Learn Next.js
