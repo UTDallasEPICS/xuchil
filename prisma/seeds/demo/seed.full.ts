@@ -9,6 +9,7 @@ import {
   OrderStatus
 } from '@prisma/client'
 import bcrypt from 'bcrypt'
+import { seedProcessRuns } from './seed.process-runs'
 
 const prisma = new PrismaClient()
 
@@ -394,6 +395,8 @@ async function main() {
     ]
   });
   console.log('  Corridas de proceso')
+
+  await seedProcessRuns(prisma)
 
   
   // 16. STEP EXECUTIONS (actividades del tableData)

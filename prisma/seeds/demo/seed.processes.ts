@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client'
+import { seedProcessRuns } from './seed.process-runs'
 
 const prisma = new PrismaClient()
 
@@ -115,6 +116,8 @@ async function main() {
     ]
   });
   console.log('  Materiales requeridos creados');
+
+  await seedProcessRuns(prisma);
 
   console.log(`Seeding processes completed!`);
 }
