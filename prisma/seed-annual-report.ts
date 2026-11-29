@@ -23,41 +23,128 @@ async function main(){
     });
 
 
-    const variants: ProductVariant[] = await Promise.all(
-        Array.from({ length: 35 }, async (_, index) => {
-            const i = index + 1;
-            const sku = `${PREFIX}-${i}`;
-            const name = `Producto de prueba ${i}`;
+    
+    // The first product needs at least 3 variants (used by the multi-variant orders and process runs)
+    const catalog: {
+        code: string;
+        name: string;
+        variants: [name: string, presentation: string][];
+    }[] = [
+        { code: "GAL", name: "Galletas", variants: [
+            ["Amaranto", "250 g"],
+            ["Mezquite", "500 g"],
+            ["Chocolate", "500 g"],
+            ["Vainilla", "250 g"],
+        ] },
+        { code: "HAR", name: "Harina", variants: [
+            ["Amaranto", "500 g"],
+            ["Mezquite", "1 kg"],
+            ["Maíz", "1 kg"],
+            ["Plátano verde", "250 g"],
+        ] },
+        { code: "FRI", name: "Frijol", variants: [
+            ["Negro", "1 kg"],
+            ["Bayo", "5 kg"],
+            ["Pinto", "1 kg"],
+        ] },
+        { code: "CAF", name: "Sustituto de café", variants: [
+            ["Mezquite", "250 g"],
+            ["Garbanzo", "500 g"],
+        ] },
+        { code: "TOS", name: "Tostadas", variants: [
+            ["Maíz azul", "300 g"],
+            ["Nopal", "300 g"],
+            ["Amaranto", "500 g"],
+        ] },
+        { code: "TOR", name: "Tortillas", variants: [
+            ["Maíz azul", "1 kg"],
+            ["Mezquite", "500 g"],
+        ] },
+        { code: "BAR", name: "Barras", variants: [
+            ["Amaranto", "40 g"],
+            ["Mezquite", "40 g"],
+            ["Chocolate", "60 g"],
+        ] },
+        { code: "GRA", name: "Granola", variants: [
+            ["Amaranto", "400 g"],
+            ["Mezquite", "250 g"],
+        ] },
+        { code: "ALE", name: "Alegrías", variants: [
+            ["Tradicional", "100 g"],
+            ["Cacahuate", "100 g"],
+            ["Chocolate", "250 g"],
+        ] },
+        { code: "PIN", name: "Pinole", variants: [
+            ["Maíz", "500 g"],
+            ["Mezquite", "250 g"],
+        ] },
+        { code: "ATO", name: "Atole", variants: [
+            ["Mezquite", "400 g"],
+            ["Amaranto", "400 g"],
+            ["Maíz", "1 kg"],
+        ] },
+        { code: "MIE", name: "Miel", variants: [
+            ["Mezquite", "500 g"],
+            ["Azahar", "250 g"],
+        ] },
+        { code: "CHI", name: "Chiles secos", variants: [
+            ["Ancho", "250 g"],
+            ["Guajillo", "500 g"],
+            ["Árbol", "100 g"],
+        ] },
+        { code: "NOP", name: "Nopal", variants: [
+            ["Deshidratado", "200 g"],
+            ["En polvo", "250 g"],
+        ] },
+        { code: "SAL", name: "Salsas", variants: [
+            ["Macha", "250 mL"],
+            ["Chile de árbol", "500 mL"],
+        ] },
+        { code: "SEM", name: "Semillas", variants: [
+            ["Chía", "500 g"],
+            ["Calabaza", "250 g"],
+            ["Amaranto", "1 kg"],
+        ] },
+    ];
 
-            const product = await prisma.product.upsert({
-                where: { sku },
-                update: {},
-                create: {
-                    sku,
-                    name,
-                    categoryId: category.id,
-                },
-            });
+    const variants: ProductVariant[] = [];
 
+    for (const entry of catalog) {
+        const sku = `${PREFIX}-${entry.code}`;
+
+        const product = await prisma.product.upsert({
+            where: { sku },
+            update: {},
+            create: {
+                sku,
+                name: entry.name,
+                categoryId: category.id,
+            },
+        });
+
+        for (const [variantName, presentation] of entry.variants) {
             const variant = await prisma.productVariant.upsert({
                 where: {
                     productId_name: {
                         productId: product.id,
-                        name,
+                        name: variantName,
                     },
                 },
-                update: {},
+                update: {
+                    presentation,
+                },
                 create: {
                     productId: product.id,
-                    name,
-                    presentation: "1 unidad",
+                    name: variantName,
+                    presentation,
                     defaultUnitId: unit.id,
                 },
             });
 
-            return variant;
-        })
-    );
+            variants.push(variant);
+        }
+    }
+
 
     // Create test orders of different status, delivery variant, etc.
     async function createTestOrder(
@@ -129,7 +216,31 @@ async function main(){
         8
     );
 
-    // create 35 delivered orders to test if the PDF page breaks are correct
+    await createTestOrder(
+        "multi-variant-A",
+        "2026-08-10T12:00:00.000Z",
+        "DELIVERED",
+        variants[0].id,
+        10
+    );
+
+    await createTestOrder(
+        "multi-variant-B",
+        "2026-08-10T12:00:00.000Z",
+        "DELIVERED",
+        variants[1].id,
+        15
+    );
+
+    await createTestOrder(
+        "multi-variant-C",
+        "2026-09-10T12:00:00.000Z",
+        "DELIVERED",
+        variants[2].id,
+        20
+    );
+
+    // create one delivered order per variant to test if the PDF page breaks are correct
     await Promise.all(
         variants.map((variant, i) =>
             createTestOrder(
@@ -175,7 +286,7 @@ async function main(){
         create: {
             productVariantId: variants[0].id,
             version: 1,
-            name: `${PREFIX}-Cookies`,
+            name: `${PREFIX}-Galletas`,
         },
     });
 
@@ -190,7 +301,7 @@ async function main(){
         create: {
             processTemplateId: template.id,
             position: 1,
-            name: "Mixing",
+            name: "Mezclado",
             idealDurationMin: 30,
         },
     });
@@ -206,7 +317,7 @@ async function main(){
         create: {
             processTemplateId: template.id,
             position: 2,
-            name: "Packaging",
+            name: "Empaquetado",
             idealDurationMin: 20,
         },
     });

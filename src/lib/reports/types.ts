@@ -34,6 +34,7 @@ export type PopularProduct = {
 };
 
 export type ProductVariantSummary = {
+    name: string;
     presentation: string;
     unitsSold: number;
 };
