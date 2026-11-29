@@ -31,8 +31,9 @@
 }
 
 .taskMeta {
-  font-size: 0.75rem;
-  color: var(--color-text-light);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-green-dark);
   margin: 2px 0 0;
 }
 
