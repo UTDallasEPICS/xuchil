@@ -5,6 +5,14 @@ const prisma = new PrismaClient()
 async function main() {
   console.log(`Start seeding processes...`)
 
+  await prisma.inventoryMovement.updateMany({
+    where: { OR: [{ relatedProcessRunId: { not: null } }, { relatedStepExecutionId: { not: null } }] },
+    data: { relatedProcessRunId: null, relatedStepExecutionId: null },
+  });
+  await prisma.stepParticipant.deleteMany();
+  await prisma.stepMaterialUsage.deleteMany();
+  await prisma.stepExecution.deleteMany();
+  await prisma.materialReservation.deleteMany();
   await prisma.processPause.deleteMany();
   await prisma.processRun.deleteMany();
   await prisma.stepRequiredMaterial.deleteMany();
@@ -174,7 +182,7 @@ async function main() {
   }
 
   // 2. SUSTITUTO DE CAFÉ (ProductVariant 11, Template 2)
-  // 2 Corridas: Muestra limitada (N = 2 < 3)
+  // 2 Corridas: Muestra limitada (N = 2 < 4)
   const cafeRuns = [
     { gross: 150, pause: 10, days: 4 }, // Net: 140 min
     { gross: 230, pause: 20, days: 10 },// Net: 210 min
@@ -234,7 +242,63 @@ async function main() {
     });
   }
 
-  // 4. CORRIDAS INVÁLIDAS / CORRUPTAS (Prueba de Reglas de Exclusión)
+  // 4. FRIJOL NEGRO (ProductVariant 9, Template 5)
+  // 5 Corridas: Duraciones muy cercanas (148 a 160 min) -> prueba de etiquetas superpuestas
+  const frijolRuns = [
+    { gross: 150, pause: 0, days: 2 },  // Net: 150 min
+    { gross: 160, pause: 8, days: 6 },  // Net: 152 min
+    { gross: 158, pause: 10, days: 9 }, // Net: 148 min
+    { gross: 165, pause: 10, days: 14 },// Net: 155 min
+    { gross: 170, pause: 10, days: 20 },// Net: 160 min
+  ];
+
+  for (let i = 0; i < frijolRuns.length; i++) {
+    const { gross, pause, days } = frijolRuns[i];
+    const finishTime = dayAgo(days);
+    const startTime = new Date(finishTime.getTime() - gross * 60 * 1000);
+
+    await prisma.processRun.create({
+      data: {
+        productVariantId: 9,
+        processTemplateId: 5,
+        batchCode: `LOTE-FRIJOL-${i + 1}-${Date.now()}`,
+        status: ProcessStatus.COMPLETED,
+        startedAt: startTime,
+        finishedAt: finishTime,
+        goodOutputQty: 40,
+        ...(pause > 0
+          ? {
+              processPauses: {
+                create: [
+                  {
+                    startedAt: new Date(startTime.getTime() + 30 * 60 * 1000),
+                    endedAt: new Date(startTime.getTime() + (30 + pause) * 60 * 1000),
+                    reason: "Cambio de costales",
+                  },
+                ],
+              },
+            }
+          : {}),
+      },
+    });
+  }
+
+  // 5. HARINA DE MAÍZ (ProductVariant 3, Template 4)
+  // 1 Corrida: N = 1 -> punto único sin caja
+  const maizFinish = dayAgo(3);
+  await prisma.processRun.create({
+    data: {
+      productVariantId: 3,
+      processTemplateId: 4,
+      batchCode: `LOTE-MAIZ-1-${Date.now()}`,
+      status: ProcessStatus.COMPLETED,
+      startedAt: new Date(maizFinish.getTime() - 185 * 60 * 1000),
+      finishedAt: maizFinish,
+      goodOutputQty: 20,
+    },
+  });
+
+  // 6. CORRIDAS INVÁLIDAS / CORRUPTAS (Prueba de Reglas de Exclusión)
 
   // Invalida 1: Timestamp invertido / duración negativa (finishedAt < startedAt) -> DEBE EXCLUIRSE
   await prisma.processRun.create({

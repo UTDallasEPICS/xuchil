@@ -114,6 +114,7 @@
 .legendBar {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 16px;
   font-size: 11px;
   color: #6b7280;
@@ -121,10 +122,68 @@
   padding-top: 10px;
   border-top: 1px solid #f3f4f6;
   flex-wrap: wrap;
+  width: 100%;
+  max-width: 640px;
+  box-sizing: border-box;
+}
+
+.categoryTitle {
+  font-size: 0.85rem;
+  color: var(--color-green-dark);
+  margin: 0 0 0.5rem 0;
+  border-bottom: 1px solid #e5e7eb;
+  padding-bottom: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-weight: 700;
 }
 
 @media (min-width: 768px) {
   .pageWrapper {
     padding-inline: 2rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .headerContainer h1 {
+    font-size: 1.5rem;
+  }
+
+  .section {
+    padding: 1rem 0.75rem;
+  }
+
+  .legendBar {
+    gap: 8px 14px;
+    font-size: 12px;
+  }
+
+  .controlsBar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .modeBtn {
+    font-size: 13px;
+    padding: 10px 12px;
+  }
+
+  .periodGroup {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .periodBtn {
+    font-size: 13px;
+    padding: 10px 4px;
+  }
+
+  .metadataBar {
+    gap: 4px 12px;
+    font-size: 12px;
+  }
+
+  .categoryTitle {
+    font-size: 0.9rem;
   }
 }
