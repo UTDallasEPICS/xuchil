@@ -4,8 +4,8 @@ import {SignJWT} from 'jose';
 import {PrismaClient} from '@prisma/client';
 
 // Cycle-time stats checked against a RUNNING dev server and a dev.db freshly loaded with
-// `pnpm prisma:seed:demo`. Expected numbers are worked out by hand from the runs in
-// prisma/seeds/demo/seed.processes.ts, so production runs added after seeding will break them.
+// `pnpm prisma:seed:demo` or `pnpm prisma:seed:demo:full`. Expected numbers are worked out by hand
+// from the runs in prisma/seeds/demo/seed.process-runs.ts, so production runs added after seeding will break them.
 // Skipped (not failed) when no server answers at BASE_URL or the demo runs aren't there.
 if (existsSync('.env')) process.loadEnvFile('.env');
 
