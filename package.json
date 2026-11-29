@@ -25,7 +25,7 @@
     "prisma:seed:demo:minimal": "tsx prisma/seeds/demo/seed.minimal.ts",
     "prisma:seed:demo:processes": "tsx prisma/seeds/demo/seed.processes.ts",
     "prisma:seed:demo:attendance": "tsx prisma/seeds/demo/seed.attendance.ts",
-    "prisma:seed:demo:full": "tsx prisma/seeds/demo/seed.full.ts",
+    "prisma:seed:demo:full": "tsx prisma/seeds/demo/seed.full.ts && pnpm prisma:seed:demo:attendance",
     "clean:init:start": "pnpm install && pnpm prisma generate && pnpm prisma db push && pnpm db:attendance-index && pnpm prisma:seed:clean && pnpm dev",
     "clean:init:offline:start": "pnpm prisma generate && pnpm prisma db push && pnpm db:attendance-index && pnpm prisma:seed:clean && pnpm dev",
     "clean:init:prod:start": "pnpm install && pnpm prisma generate && pnpm prisma db push && pnpm db:attendance-index && pnpm prisma:seed:clean && pnpm build && pnpm start",
