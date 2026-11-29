@@ -512,8 +512,17 @@ const ProcessStepPage = () => {
   };
 
   const handleNextStep = async () => {
+    // A pause landing after finish would reopen the step on the server.
+    if (toggleInFlightRef.current) return;
+    const previous = stepStatus;
+    setPanelError(null);
     setStepStatus("DONE");
-    await callStepAction("finish");
+    const result = await callStepAction("finish");
+    if (!result.ok) {
+      setStepStatus(previous);
+      setPanelError(result.error);
+      return;
+    }
     const templateQuery = templateId ? `?templateId=${templateId}` : "";
     const nextPosition = stepIndex + 2;
     if (stepIndex < steps.length - 1) {

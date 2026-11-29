@@ -207,7 +207,7 @@ export async function POST(
         break;
       case "finish":
         if (currentStep.status !== StepStatus.IN_PROGRESS && currentStep.status !== StepStatus.BLOCKED) {
-          return NextResponse.json({ error: "Step must be IN_PROGRESS or BLOCKED to finish" }, { status: 400 });
+          return NextResponse.json({ error: "El paso no ha sido iniciado." }, { status: 400 });
         }
         // If step was paused (BLOCKED), auto-close the pause and resume the run
         if (currentStep.status === StepStatus.BLOCKED) {

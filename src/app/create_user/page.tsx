@@ -45,9 +45,11 @@ const CreateUserPage = () => {
   const [formError, setFormError] = useState<string | null>(null);
   // The message sits above the form; the submit button is at the bottom. Bring it into view.
   const formErrorRef = useRef<HTMLParagraphElement>(null);
+  // Bumped on every submit so the same message repeated still scrolls into view.
+  const [submitCount, setSubmitCount] = useState(0);
   useEffect(() => {
     if (formError) formErrorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [formError]);
+  }, [formError, submitCount]);
 
   const [tempFullName, setTempFullName] = useState("");
   const [tempEmail, setTempEmail] = useState("");
@@ -147,6 +149,7 @@ const CreateUserPage = () => {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
+    setSubmitCount((c) => c + 1);
 
     const isTemp = userType === "temporal";
 
