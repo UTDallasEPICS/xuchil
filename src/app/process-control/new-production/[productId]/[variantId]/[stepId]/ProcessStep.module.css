@@ -9,6 +9,7 @@
 }
   
 .input {
+    box-sizing: border-box;
     width: 100%;
     padding: 8px;
     font-size: 1rem;
@@ -16,6 +17,7 @@
 }
 
 .panel {
+    box-sizing: border-box;
     width: 100%;
     background: #f9fafb;
     border: 1px solid #e5e7eb;
