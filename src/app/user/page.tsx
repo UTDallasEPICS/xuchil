@@ -166,6 +166,17 @@ const UserProfile = () => {
         <ChevronRight size={18} className={styles.menuChevron} />
       </button>
 
+      {role === "admin" && (
+        <button
+          type="button"
+          className={styles.menuRow}
+          onClick={() => router.push("/reports")}
+        >
+          <span className={styles.menuText}>Reportes</span>
+          <ChevronRight size={18} className={styles.menuChevron} />
+        </button>
+      )}
+
       <button
         type="button"
         className={styles.logout}

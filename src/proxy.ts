@@ -7,7 +7,7 @@ const PUBLIC_PATHS = ['/login'];
 // Pages only admins may open. Anyone else gets the 404 page (src/app/not-found.tsx),
 // so the page's existence isn't revealed. Matches the path and everything under it.
 // /analytics is open to workers: its API routes only send a worker their own numbers.
-const ADMIN_PATHS: string[] = [];
+const ADMIN_PATHS: string[] = ['/reports'];
 const PUBLIC_API_PREFIXES = ['/api/auth', '/api/health'];
 // Workers who aren't clocked in (or left a shift open from a previous day) may only read data
 // and manage their attendance until they fix it.
