@@ -48,6 +48,11 @@ const Login = () => {
 
           <input
             type="text"
+            inputMode="email"
+            autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             placeholder="Usuario"
             value={user}
             onChange={(e) => setUser(e.target.value)}
