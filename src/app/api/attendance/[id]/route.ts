@@ -60,6 +60,12 @@ export async function PATCH(request: NextRequest, routeContext: RouteContext) {
         : parsed.data.endedAt === null
           ? null
           : new Date(parsed.data.endedAt);
+    if (requestedEndedAt && requestedEndedAt > new Date()) {
+      return NextResponse.json(
+        { error: "La hora de salida no puede ser posterior a la hora actual." },
+        { status: 400 },
+      );
+    }
 
     const outcome = await prisma.$transaction(async (tx) => {
       const shift = await tx.workerShift.findUnique({ where: { id: shiftId } });

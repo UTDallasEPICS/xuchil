@@ -490,6 +490,10 @@ const AttendancePage = () => {
       setCorrectionError("Ingresa fechas y horas válidas.");
       return;
     }
+    if (endedAt && new Date(endedAt) > new Date()) {
+      setCorrectionError("La hora de salida no puede ser posterior a la hora actual.");
+      return;
+    }
 
     setCorrectionSaving(true);
     setCorrectionError(null);
