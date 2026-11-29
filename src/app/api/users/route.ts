@@ -3,6 +3,7 @@ import prisma from "@/lib/db";
 import { serverError } from "@/utils/responses";
 import bcrypt from "bcrypt";
 import { verifySession } from "@/lib/session";
+import { isValidEmail, INVALID_EMAIL_MESSAGE } from "@/lib/email";
 import { randomBytes } from "crypto";
 
 const TEMPORARY_PASSWORD_BYTES = 5; // 10 hex chars
@@ -78,6 +79,10 @@ export async function POST(req: NextRequest) {
         { error: "El nombre completo y el correo electrónico son obligatorios." },
         { status: 400 }
       );
+    }
+
+    if (!isValidEmail(cleanEmail)) {
+      return NextResponse.json({ error: INVALID_EMAIL_MESSAGE }, { status: 400 });
     }
 
     const existingEmail = await prisma.authUser.findUnique({
