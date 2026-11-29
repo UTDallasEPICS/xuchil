@@ -38,14 +38,14 @@ const ProductDetailPage = () => {
   if (!productVariants || productVariants.length === 0) {
     return (
       <div className="page">
-        <h1>Producto no encontrado o sin variantes</h1>
+        <h1 className={styles.title}>Producto no encontrado o sin variantes</h1>
       </div>
     );
   }
 
   return (
     <div className="page">
-      <h1>Elige el tipo de producto en el que vas a trabajar...</h1>
+      <h1 className={styles.title}>Elige el tipo de producto en el que vas a trabajar...</h1>
       <div className={styles.container}>
         {productVariants.map((variant) => (
           <ImageCard

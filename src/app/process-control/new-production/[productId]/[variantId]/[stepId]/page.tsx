@@ -97,6 +97,8 @@ const ProcessStepPage = () => {
 
   // Use a ref to avoid stale closure issues with stepExecutionId
   const stepExecIdRef = React.useRef<number | null>(null);
+  // True while a pause/resume request is on its way, so a quick second tap can't race it.
+  const toggleInFlightRef = React.useRef(false);
 
   useEffect(() => {
     let mounted = true;
@@ -476,29 +478,51 @@ const ProcessStepPage = () => {
     }
   };
 
-  const handlePause = () => {
-    callStepAction("pause", { reason: null });
-    setStepStatus("BLOCKED");
+  // Pause/resume flip the timer right away, then wait for the server. If the server says no,
+  // the timer goes back to what it was, so the screen never disagrees with the database.
+  const sendToggle = async (action: "pause" | "resume", next: string, body?: object) => {
+    if (toggleInFlightRef.current) return;
+    toggleInFlightRef.current = true;
+    const previous = stepStatus;
+    setPanelError(null);
+    setStepStatus(next);
+    try {
+      const result = await callStepAction(action, body);
+      if (!result.ok) {
+        setStepStatus(previous);
+        setPanelError(result.error);
+      }
+    } finally {
+      toggleInFlightRef.current = false;
+    }
   };
 
-  const handleResume = () => {
-    callStepAction("resume");
-    setStepStatus("IN_PROGRESS");
-  };
+  const handlePause = () => sendToggle("pause", "BLOCKED", { reason: null });
+
+  const handleResume = () => sendToggle("resume", "IN_PROGRESS");
 
   const handleToggleRunning = () => {
     if (!hasStarted || stepStatus === "PENDING") {
       void handleChronometerStart();
     } else if (stepStatus === "IN_PROGRESS") {
-      handlePause();
+      void handlePause();
     } else {
-      handleResume();
+      void handleResume();
     }
   };
 
   const handleNextStep = async () => {
+    // A pause landing after finish would reopen the step on the server.
+    if (toggleInFlightRef.current) return;
+    const previous = stepStatus;
+    setPanelError(null);
     setStepStatus("DONE");
-    await callStepAction("finish");
+    const result = await callStepAction("finish");
+    if (!result.ok) {
+      setStepStatus(previous);
+      setPanelError(result.error);
+      return;
+    }
     const templateQuery = templateId ? `?templateId=${templateId}` : "";
     const nextPosition = stepIndex + 2;
     if (stepIndex < steps.length - 1) {

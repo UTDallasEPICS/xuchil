@@ -6,7 +6,10 @@ import { serverError } from "@/utils/responses";
 
 export async function POST(req: Request) {
   try {
-    const { email, password } = await req.json();
+    const { email: rawEmail, password } = await req.json();
+    // Emails are saved trimmed and lowercase (see POST /api/users). Match that here so a phone
+    // keyboard's auto-capital ("Admin@...") or trailing space doesn't fail the login.
+    const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
 
     if (!email || !password) {
       return NextResponse.json(

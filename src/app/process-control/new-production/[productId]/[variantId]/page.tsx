@@ -114,7 +114,7 @@ const TemplateSelectPage = () => {
 
   return (
     <div className="page">
-      <h1>{`Elige el proceso a ejecutar${variantName ? `: ${variantName}` : ""}`}</h1>
+      <h1 className={styles.title}>{`Elige el proceso a ejecutar${variantName ? `: ${variantName}` : ""}`}</h1>
       <div className={styles.container}>
         {templates.map((tpl) => {
           const disabled = !tpl.isActive || tpl.stepCount === 0;

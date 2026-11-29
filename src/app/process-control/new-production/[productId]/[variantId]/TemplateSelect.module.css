@@ -10,7 +10,13 @@
     margin-right: auto;
 }
 
+/* The global h1 caps its width but stays pinned left; center the box over the cards. */
+.title {
+    margin-inline: auto;
+}
+
 .card {
+    box-sizing: border-box;
     width: 100%;
     border: 1px solid #d1d5db;
     border-radius: 12px;

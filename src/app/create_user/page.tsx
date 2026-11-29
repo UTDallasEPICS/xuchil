@@ -1,9 +1,10 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Eye, EyeOff, Info } from "lucide-react";
 import Button from "@/components/Button";
 import Modal from "@/components/Modal";
+import { isValidEmail, INVALID_EMAIL_MESSAGE } from "@/lib/email";
 import styles from "./CreateUser.module.css";
 
 interface SystemUser {
@@ -42,6 +43,13 @@ const CreateUserPage = () => {
   const [loading, setLoading] = useState(false);
   const [usersList, setUsersList] = useState<SystemUser[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
+  // The message sits above the form; the submit button is at the bottom. Bring it into view.
+  const formErrorRef = useRef<HTMLParagraphElement>(null);
+  // Bumped on every submit so the same message repeated still scrolls into view.
+  const [submitCount, setSubmitCount] = useState(0);
+  useEffect(() => {
+    if (formError) formErrorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [formError, submitCount]);
 
   const [tempFullName, setTempFullName] = useState("");
   const [tempEmail, setTempEmail] = useState("");
@@ -141,12 +149,17 @@ const CreateUserPage = () => {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
+    setSubmitCount((c) => c + 1);
 
     const isTemp = userType === "temporal";
 
     if (isTemp) {
       if (!tempFullName.trim() || !tempEmail.trim()) {
         setFormError("Completa el nombre completo y el correo del trabajador temporal.");
+        return;
+      }
+      if (!isValidEmail(tempEmail)) {
+        setFormError(INVALID_EMAIL_MESSAGE);
         return;
       }
       if (!isPhoneValid(tempPhone)) {
@@ -165,6 +178,10 @@ const CreateUserPage = () => {
     } else {
       if (!permName.trim() || !permLastNameP.trim() || !permEmail.trim()) {
         setFormError("Completa todos los campos obligatorios (*).");
+        return;
+      }
+      if (!isValidEmail(permEmail)) {
+        setFormError(INVALID_EMAIL_MESSAGE);
         return;
       }
       if (!isPhoneValid(permPhone)) {
@@ -383,6 +400,7 @@ const CreateUserPage = () => {
 
       {formError && (
         <p
+          ref={formErrorRef}
           role="alert"
           style={{
             color: "#b42318",
@@ -399,7 +417,9 @@ const CreateUserPage = () => {
         </p>
       )}
 
-      <form onSubmit={handleRegister} className={styles.form}>
+      {/* noValidate: handleRegister checks every field and shows a readable message above the
+          form, instead of the browser's small popup that only outlines the box. */}
+      <form onSubmit={handleRegister} className={styles.form} noValidate>
         <p className={styles.sectionLabel}>
           {userType === "permanente" ? "Datos del usuario" : "Nuevo trabajador temporal"}
         </p>

@@ -3,6 +3,11 @@
     flex-direction: column;
     gap: 12px;
     margin-top: 20px;
-    align-items: center; 
+    align-items: center;
+}
+
+/* The global h1 caps its width but stays pinned left; center the box over the cards. */
+.title {
+    margin-inline: auto;
 }
   
