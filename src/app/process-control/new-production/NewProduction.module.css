@@ -8,3 +8,8 @@
     max-width: 320px;
     margin-inline: auto;
 }
+
+/* The global h1 caps its width but stays pinned left; center the box over the cards. */
+.title {
+    margin-inline: auto;
+}

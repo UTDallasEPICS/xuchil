@@ -82,7 +82,7 @@ const NewProductionPage = () => {
 
   return (
     <div className="page">
-      <h1>¿Qué producto haremos hoy?</h1>
+      <h1 className={styles.title}>¿Qué producto haremos hoy?</h1>
 
       {isLoading ? (
         <p>Cargando productos...</p>
