@@ -1,0 +1,35 @@
+# systemd service unit for running Xuchil locally on Raspberry Pi 3 Model B+
+#
+# Install on the Raspberry Pi:
+#   1. Copy app to /opt/xuchil (or update WorkingDirectory & EnvironmentFile below).
+#   2. Adjust User= and Group= if your Pi user is not `pi` (e.g., `xuchil` or `admin`).
+#   3. sudo cp deploy/pi/xuchil.service /etc/systemd/system/xuchil.service
+#   4. sudo systemctl daemon-reload
+#   5. sudo systemctl enable --now xuchil
+#   6. View logs: sudo journalctl -u xuchil -f
+
+[Unit]
+Description=Xuchil Local Production Web App
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+WorkingDirectory=/opt/xuchil
+EnvironmentFile=/opt/xuchil/.env
+Environment=NODE_ENV=production
+Environment=PORT=3000
+Environment=HOSTNAME=0.0.0.0
+# Limit V8 heap so Next.js + SQLite stay comfortably within 1 GB RAM on Pi 3 B+
+Environment=NODE_OPTIONS=--max-old-space-size=512
+ExecStart=/usr/bin/env pnpm start -H 0.0.0.0 -p 3000
+Restart=always
+RestartSec=5
+TimeoutStopSec=15
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

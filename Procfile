@@ -1,2 +1,2 @@
-release: pnpm prisma db push --accept-data-loss && pnpm db:attendance-index
+release: pnpm prisma db push && pnpm db:attendance-index
 web: pnpm start

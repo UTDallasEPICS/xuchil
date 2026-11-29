@@ -13,6 +13,18 @@ export default interface SessionPayload {
 // overwriting each other's login (cookies are shared per host, not per port).
 export const SESSION_COOKIE = process.env.SESSION_COOKIE_NAME || 'session';
 
+/**
+ * Determine whether the session cookie requires HTTPS.
+ * Respects `COOKIE_SECURE` (`false`/`0` for plain local HTTP LAN routers, `true`/`1` to force)
+ * and defaults to `NODE_ENV === 'production'` when unset.
+ */
+export function isCookieSecure(): boolean {
+  const override = process.env.COOKIE_SECURE?.trim().toLowerCase();
+  if (override === 'false' || override === '0') return false;
+  if (override === 'true' || override === '1') return true;
+  return process.env.NODE_ENV === 'production';
+}
+
 const EXPIRATION_MS = 2 * 24 * 60 * 60 * 1000
 
 const secretKey = process.env.SESSION_SECRET;
@@ -50,7 +62,7 @@ export async function createSession(payload: SessionPayload) {
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE, session, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isCookieSecure(),
     expires: expiresAt,
     sameSite: 'lax',
     path: '/',
@@ -67,7 +79,7 @@ export async function updateSession() {
   const expiresAt = new Date(Date.now() + EXPIRATION_MS);
   cookieStore.set(SESSION_COOKIE, session, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isCookieSecure(),
     expires: expiresAt,
     sameSite: 'lax',
     path: '/',

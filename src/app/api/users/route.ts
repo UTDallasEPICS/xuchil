@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { serverError } from "@/utils/responses";
-import bcrypt from "bcrypt";
+import bcrypt from "bcryptjs";
 import { verifySession } from "@/lib/session";
 import { isValidEmail, INVALID_EMAIL_MESSAGE } from "@/lib/email";
 import { randomBytes } from "crypto";
