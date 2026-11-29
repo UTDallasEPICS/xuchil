@@ -9,6 +9,7 @@ import {
   OrderStatus
 } from '@prisma/client'
 import bcrypt from 'bcrypt'
+import { seedProcessRuns } from './seed.process-runs'
 
 const prisma = new PrismaClient()
 
@@ -320,6 +321,15 @@ async function main() {
   });
   console.log('  Trabajador temporal (temporal@xuchil.com / Temporal123, vence en 30 días)')
 
+  const userHash = await bcrypt.hash("User1234", 10);
+  await prisma.authUser.createMany({
+    data: [
+      { id: 3, workerId: 2, email: "operador1@xuchil.com", passwordHash: userHash, isAdmin: false },
+      { id: 4, workerId: 3, email: "operador2@xuchil.com", passwordHash: userHash, isAdmin: false },
+    ]
+  });
+  console.log('  Operadores (operador1@xuchil.com, operador2@xuchil.com / User1234)')
+
   
   // 15. PROCESS RUNS (del mockup tableData.ts)
   
@@ -385,6 +395,8 @@ async function main() {
     ]
   });
   console.log('  Corridas de proceso')
+
+  await seedProcessRuns(prisma)
 
   
   // 16. STEP EXECUTIONS (actividades del tableData)

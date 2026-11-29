@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useCallback } from "react";
-import { Factory, ClipboardList, FileText, ChevronRight, Plus } from "lucide-react";
+import { Factory, ClipboardList, FileText, Timer, ChevronRight, Plus } from "lucide-react";
 import ActiveTaskItem from "@/components/ActiveTaskItem";
 import styles from "./ProcessControl.module.css";
 
@@ -110,6 +110,13 @@ const ProcessControl = () => {
       texto: "Consulta y edita los procesos configurados",
       icono: <FileText size={26} />,
       ruta: "/process-control/templates",
+    },
+    {
+      id: "tiempos-ciclo",
+      titulo: "Tiempos de ciclo",
+      texto: "Consulta la duración de las producciones completadas",
+      icono: <Timer size={26} />,
+      ruta: "/process-control/cycle-times",
     },
   ];
 

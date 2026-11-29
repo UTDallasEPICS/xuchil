@@ -2,6 +2,19 @@
 
 Scripts to manage users and inventory from the terminal.
 
+## Attendance Open-Shift Index
+
+After the attendance tables exist in a database, run:
+
+```bash
+pnpm db:attendance-index
+```
+
+This creates a unique partial index that prevents a worker from having more
+than one open shift. The clean and demo initialization and reset commands
+create the index after syncing the schema; use this command for an existing
+database. It does not change attendance records.
+
 ## Create User
 
 Interactive mode:
