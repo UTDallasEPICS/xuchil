@@ -2,13 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import {
   addLocalDays,
+  attendanceServerError,
   dateOnlyToUtc,
   getAuthenticatedAttendanceContext,
   parseDateOnly,
   resolveAttendanceWorkerId,
 } from "@/lib/attendance";
 import prisma from "@/lib/db";
-import { serverError } from "@/utils/responses";
 
 const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 100;
@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
   try {
     const context = await getAuthenticatedAttendanceContext();
     if (!context) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "No autorizado." }, { status: 401 });
     }
 
     const params = request.nextUrl.searchParams;
@@ -28,13 +28,13 @@ export async function GET(request: NextRequest) {
 
     if ((dateFromValue && !dateFrom) || (dateToValue && !dateTo)) {
       return NextResponse.json(
-        { error: "dateFrom and dateTo must use YYYY-MM-DD" },
+        { error: "Las fechas deben tener el formato AAAA-MM-DD." },
         { status: 400 },
       );
     }
     if (dateFrom && dateTo && dateFrom > dateTo) {
       return NextResponse.json(
-        { error: "dateFrom must be before or equal to dateTo" },
+        { error: "La fecha inicial debe ser anterior o igual a la fecha final." },
         { status: 400 },
       );
     }
@@ -48,14 +48,14 @@ export async function GET(request: NextRequest) {
       requestedPageSize < 1
     ) {
       return NextResponse.json(
-        { error: "page and pageSize must be positive integers" },
+        { error: "La página y el tamaño de página deben ser enteros positivos." },
         { status: 400 },
       );
     }
     const pageSize = Math.min(requestedPageSize, MAX_PAGE_SIZE);
     if (!Number.isSafeInteger((page - 1) * pageSize)) {
       return NextResponse.json(
-        { error: "page and pageSize exceed the supported range" },
+        { error: "La página solicitada está fuera del rango permitido." },
         { status: 400 },
       );
     }
@@ -70,7 +70,7 @@ export async function GET(request: NextRequest) {
         requestedWorkerId > 2_147_483_647
       ) {
         return NextResponse.json(
-          { error: "workerId must be a positive integer" },
+          { error: "El trabajador seleccionado no es válido." },
           { status: 400 },
         );
       }
@@ -79,7 +79,7 @@ export async function GET(request: NextRequest) {
     const scopedWorkerId = resolveAttendanceWorkerId(context, requestedWorkerId);
     if (!context.isAdmin && !scopedWorkerId) {
       return NextResponse.json(
-        { error: "Authenticated account has no worker" },
+        { error: "Tu cuenta no tiene un trabajador asociado." },
         { status: 403 },
       );
     }
@@ -127,6 +127,6 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (error) {
-    return serverError("attendance history", "fetch", error);
+    return attendanceServerError("No se pudo obtener el historial de asistencia.", error);
   }
 }

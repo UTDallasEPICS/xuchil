@@ -1,3 +1,4 @@
+import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { verifySession } from "@/lib/session";
 
@@ -10,6 +11,14 @@ export type AttendanceAuthContext = {
   workerId: number | null;
   isAdmin: boolean;
 };
+
+export function attendanceServerError(message: string, error: unknown) {
+  const details = error instanceof Error
+    ? { name: error.name, message: error.message }
+    : error;
+
+  return NextResponse.json({ error: message, details }, { status: 500 });
+}
 
 export function resolveAttendanceWorkerId(
   context: Pick<AttendanceAuthContext, "isAdmin" | "workerId">,

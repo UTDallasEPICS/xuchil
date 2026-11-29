@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   addLocalDays,
+  attendanceServerError,
   ATTENDANCE_TIME_ZONE,
   ATTENDANCE_WEEK_START,
   currentAttendanceDate,
@@ -15,13 +16,12 @@ import {
   calculateWeeklyTotals,
 } from "@/lib/attendance-calculations";
 import prisma from "@/lib/db";
-import { serverError } from "@/utils/responses";
 
 export async function GET(request: NextRequest) {
   try {
     const context = await getAuthenticatedAttendanceContext();
     if (!context) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "No autorizado." }, { status: 401 });
     }
 
     const params = request.nextUrl.searchParams;
@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
     const requestedDate = parseDateOnly(requestedDateValue);
     if (requestedDateValue && !requestedDate) {
       return NextResponse.json(
-        { error: "date must use YYYY-MM-DD" },
+        { error: "La fecha debe tener el formato AAAA-MM-DD." },
         { status: 400 },
       );
     }
@@ -48,7 +48,7 @@ export async function GET(request: NextRequest) {
         requestedWorkerId > 2_147_483_647
       ) {
         return NextResponse.json(
-          { error: "workerId must be a positive integer" },
+          { error: "El trabajador seleccionado no es válido." },
           { status: 400 },
         );
       }
@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
     const scopedWorkerId = resolveAttendanceWorkerId(context, requestedWorkerId);
     if (!context.isAdmin && !scopedWorkerId) {
       return NextResponse.json(
-        { error: "Authenticated account has no worker" },
+        { error: "Tu cuenta no tiene un trabajador asociado." },
         { status: 403 },
       );
     }
@@ -83,6 +83,6 @@ export async function GET(request: NextRequest) {
       weekly,
     });
   } catch (error) {
-    return serverError("attendance totals", "calculate", error);
+    return attendanceServerError("No se pudieron calcular las horas trabajadas.", error);
   }
 }

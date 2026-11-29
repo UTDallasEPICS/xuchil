@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
-import { getAuthenticatedWorkerId } from "@/lib/attendance";
-import { serverError } from "@/utils/responses";
+import {
+  attendanceServerError,
+  getAuthenticatedWorkerId,
+} from "@/lib/attendance";
 
 export async function POST() {
   try {
     const workerId = await getAuthenticatedWorkerId();
     if (!workerId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "No autorizado." }, { status: 401 });
     }
 
     const endedAt = new Date();
@@ -19,13 +21,13 @@ export async function POST() {
 
     if (!openShift) {
       return NextResponse.json(
-        { error: "Worker does not have an open shift" },
+        { error: "No tienes un turno abierto para registrar la salida." },
         { status: 404 },
       );
     }
     if (openShift.startedAt > endedAt) {
       return NextResponse.json(
-        { error: "Shift start time is later than the current time" },
+        { error: "La hora de entrada del turno es posterior a la hora actual." },
         { status: 409 },
       );
     }
@@ -36,7 +38,7 @@ export async function POST() {
     });
     if (result.count !== 1) {
       return NextResponse.json(
-        { error: "Shift was already clocked out or changed" },
+        { error: "El turno ya se cerró o fue modificado. Recarga la página." },
         { status: 409 },
       );
     }
@@ -46,6 +48,6 @@ export async function POST() {
     });
     return NextResponse.json(shift);
   } catch (error) {
-    return serverError("shift", "clock out", error);
+    return attendanceServerError("No se pudo registrar la salida.", error);
   }
 }

@@ -1,18 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { shiftCorrectionSchema } from "@/lib/schemas";
+import { z } from "zod";
 import {
+  attendanceServerError,
   canManageAttendance,
   getAuthenticatedAttendanceContext,
 } from "@/lib/attendance";
 import { intervalsOverlap } from "@/lib/attendance-calculations";
 import prisma from "@/lib/db";
-import {
-  idError,
-  notFoundError,
-  serverError,
-  validationError,
-} from "@/utils/responses";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -20,7 +16,7 @@ export async function PATCH(request: NextRequest, routeContext: RouteContext) {
   try {
     const authContext = await getAuthenticatedAttendanceContext();
     if (!authContext || !canManageAttendance(authContext)) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "No tienes permiso para corregir turnos." }, { status: 403 });
     }
 
     const shiftId = Number((await routeContext.params).id);
@@ -29,19 +25,30 @@ export async function PATCH(request: NextRequest, routeContext: RouteContext) {
       shiftId < 1 ||
       shiftId > 2_147_483_647
     ) {
-      return idError("shift");
+      return NextResponse.json(
+        { error: "El identificador del turno no es válido." },
+        { status: 400 },
+      );
     }
 
     let body: unknown;
     try {
       body = await request.json();
     } catch {
-      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+      return NextResponse.json({ error: "El cuerpo de la solicitud no es JSON válido." }, { status: 400 });
     }
 
     const parsed = shiftCorrectionSchema.safeParse(body);
     if (!parsed.success) {
-      return validationError("shift correction", parsed.error);
+      return NextResponse.json(
+        {
+          error:
+            parsed.error.issues[0]?.message ??
+            "Los datos de la corrección no son válidos.",
+          details: z.flattenError(parsed.error),
+        },
+        { status: 400 },
+      );
     }
 
     const requestedStartedAt = parsed.data.startedAt
@@ -95,16 +102,21 @@ export async function PATCH(request: NextRequest, routeContext: RouteContext) {
       return { kind: "updated" as const, shift: updatedShift };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
-    if (outcome.kind === "not-found") return notFoundError("shift");
+    if (outcome.kind === "not-found") {
+      return NextResponse.json(
+        { error: "No se encontró el turno." },
+        { status: 404 },
+      );
+    }
     if (outcome.kind === "invalid-range") {
       return NextResponse.json(
-        { error: "endedAt must be later than startedAt" },
+        { error: "La hora de salida debe ser posterior a la hora de entrada." },
         { status: 400 },
       );
     }
     if (outcome.kind === "overlap") {
       return NextResponse.json(
-        { error: "Corrected shift overlaps another shift for this worker" },
+        { error: "El turno corregido se traslapa con otro turno de este trabajador." },
         { status: 409 },
       );
     }
@@ -115,7 +127,7 @@ export async function PATCH(request: NextRequest, routeContext: RouteContext) {
       error.code === "P2002"
     ) {
       return NextResponse.json(
-        { error: "Correction would create a duplicate open shift" },
+        { error: "La corrección dejaría al trabajador con más de un turno abierto." },
         { status: 409 },
       );
     }
@@ -124,10 +136,10 @@ export async function PATCH(request: NextRequest, routeContext: RouteContext) {
       error.code === "P2034"
     ) {
       return NextResponse.json(
-        { error: "Attendance changed concurrently; reload and try again" },
+        { error: "La asistencia cambió mientras se guardaba. Recarga la página e inténtalo de nuevo." },
         { status: 409 },
       );
     }
-    return serverError("shift correction", "apply", error);
+    return attendanceServerError("No se pudo guardar la corrección.", error);
   }
 }

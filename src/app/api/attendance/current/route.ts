@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
-import { getAuthenticatedWorkerId } from "@/lib/attendance";
-import { serverError } from "@/utils/responses";
+import {
+  attendanceServerError,
+  getAuthenticatedWorkerId,
+} from "@/lib/attendance";
 
 export async function GET() {
   try {
     const workerId = await getAuthenticatedWorkerId();
     if (!workerId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "No autorizado." }, { status: 401 });
     }
 
     const shift = await prisma.workerShift.findFirst({
@@ -16,6 +18,6 @@ export async function GET() {
     });
     return NextResponse.json(shift);
   } catch (error) {
-    return serverError("current shift", "fetch", error);
+    return attendanceServerError("No se pudo obtener el turno actual.", error);
   }
 }

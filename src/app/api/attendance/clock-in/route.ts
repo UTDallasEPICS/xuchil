@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/db";
-import { getAuthenticatedWorkerId } from "@/lib/attendance";
-import { serverError } from "@/utils/responses";
+import {
+  attendanceServerError,
+  getAuthenticatedWorkerId,
+} from "@/lib/attendance";
 
 function isUniqueConstraintError(
   error: unknown,
@@ -14,7 +16,7 @@ export async function POST() {
   try {
     const workerId = await getAuthenticatedWorkerId();
     if (!workerId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "No autorizado." }, { status: 401 });
     }
 
     const startedAt = new Date();
@@ -33,7 +35,7 @@ export async function POST() {
 
     if (!shift) {
       return NextResponse.json(
-        { error: "Worker already has an open or overlapping shift" },
+        { error: "Ya tienes un turno abierto o que se traslapa con este horario." },
         { status: 409 },
       );
     }
@@ -42,10 +44,10 @@ export async function POST() {
   } catch (error) {
     if (isUniqueConstraintError(error)) {
       return NextResponse.json(
-        { error: "Worker already has an open or overlapping shift" },
+        { error: "Ya tienes un turno abierto o que se traslapa con este horario." },
         { status: 409 },
       );
     }
-    return serverError("shift", "clock in", error);
+    return attendanceServerError("No se pudo registrar la entrada.", error);
   }
 }
