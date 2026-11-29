@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { applyCors, handleCorsPreflight } from '@/lib/cors'
 import { SESSION_COOKIE, decrypt, checkSessionAgainstDb } from '@/lib/session'
+import { ATTENDANCE_GATE_MESSAGES, getAttendanceGateStatus } from '@/lib/attendance-gate'
 
 const PUBLIC_PATHS = ['/login'];
 // Pages only admins may open. Anyone else gets the 404 page (src/app/not-found.tsx),
@@ -8,6 +9,10 @@ const PUBLIC_PATHS = ['/login'];
 // /analytics is open to workers: its API routes only send a worker their own numbers.
 const ADMIN_PATHS: string[] = [];
 const PUBLIC_API_PREFIXES = ['/api/auth', '/api/health'];
+// Workers who aren't clocked in (or left a shift open from a previous day) may only read data
+// and manage their attendance until they fix it.
+const ATTENDANCE_EXEMPT_API_PREFIXES = ['/api/attendance'];
+const READ_ONLY_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 
 function isPublicApiPath(path: string): boolean {
   return PUBLIC_API_PREFIXES.some((prefix) => path.startsWith(prefix));
@@ -36,8 +41,21 @@ export default async function proxy(req: NextRequest) {
   // API routes: return 401 if not authenticated (except auth endpoints)
   if (path.startsWith('/api')) {
     if (!isPublicApiPath(path)) {
-      if (!(await getLiveSession(req))) {
+      const session = await getLiveSession(req);
+      if (!session) {
         return applyCors(req, new NextResponse(null, { status: 401 }));
+      }
+      if (
+        !READ_ONLY_METHODS.includes(req.method) &&
+        !ATTENDANCE_EXEMPT_API_PREFIXES.some((prefix) => path.startsWith(prefix))
+      ) {
+        const status = await getAttendanceGateStatus(session);
+        if (status === 'needs-clock-in' || status === 'needs-clock-out') {
+          return applyCors(
+            req,
+            NextResponse.json({ error: ATTENDANCE_GATE_MESSAGES[status] }, { status: 423 }),
+          );
+        }
       }
     }
     return applyCors(req, NextResponse.next());

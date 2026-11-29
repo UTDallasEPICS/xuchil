@@ -320,6 +320,15 @@ async function main() {
   });
   console.log('  Trabajador temporal (temporal@xuchil.com / Temporal123, vence en 30 días)')
 
+  const userHash = await bcrypt.hash("User1234", 10);
+  await prisma.authUser.createMany({
+    data: [
+      { id: 3, workerId: 2, email: "operador1@xuchil.com", passwordHash: userHash, isAdmin: false },
+      { id: 4, workerId: 3, email: "operador2@xuchil.com", passwordHash: userHash, isAdmin: false },
+    ]
+  });
+  console.log('  Operadores (operador1@xuchil.com, operador2@xuchil.com / User1234)')
+
   
   // 15. PROCESS RUNS (del mockup tableData.ts)
   

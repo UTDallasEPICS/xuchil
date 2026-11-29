@@ -16,6 +16,7 @@ import {
   LogOut,
   RefreshCw,
 } from "lucide-react";
+import { ATTENDANCE_CHANGED_EVENT } from "@/components/AttendanceGate";
 import Button from "@/components/Button";
 import Card from "@/components/Card";
 import HeaderXuchil from "@/components/HeaderXuchil";
@@ -405,6 +406,7 @@ const AttendancePage = () => {
       );
       await loadAttendance(true);
     } finally {
+      window.dispatchEvent(new Event(ATTENDANCE_CHANGED_EVENT));
       setProcessing(false);
     }
   };
