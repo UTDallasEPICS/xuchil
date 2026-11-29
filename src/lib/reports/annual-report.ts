@@ -119,7 +119,7 @@ function calculateDeliverySummary(
 
             if (!summary) {
                 summary = {
-                    product: `${item.productVariant.product.name} - ${item.productVariant.name}`,
+                    product: `${item.productVariant.product.name} - ${item.productVariant.name} (${item.productVariant.presentation ?? "N/A"})`,
                     mail: 0,
                     personal: 0,
                     consignment: 0,
@@ -163,11 +163,17 @@ function calculateDeliverySummary(
         }
     }
 
-    return Array.from(deliveryMap.values()).filter(
-    (summary) =>
-        summary.totalDeliveries > 0 ||
-        summary.cancelled > 0
-    );
+    return Array.from(deliveryMap.values())
+        .filter(
+            (summary) =>
+                summary.totalDeliveries > 0 ||
+                summary.cancelled > 0
+        )
+        .sort((a, b) =>
+            a.product.localeCompare(b.product, "es", {
+                numeric: true,
+            })
+        );
 }
 
 
@@ -418,6 +424,12 @@ function calculateProductSummaries(
                 .sort((a, b) => b[1] - a[1])
                 .slice(0, 4)
                 .map(([month]) => month);
+
+        productSummary.variants.sort((a, b) =>
+            a.name.localeCompare(b.name, "es", {
+                numeric: true,
+            })
+        );
     }
 
     return Array.from(productSummaryMap.values())
@@ -425,7 +437,7 @@ function calculateProductSummaries(
             a.product.localeCompare(b.product, "es", {
                 numeric: true,
             })
-    );
+        );
 }
 
 

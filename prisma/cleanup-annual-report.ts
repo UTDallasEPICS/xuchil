@@ -317,8 +317,6 @@ async function main() {
             },
         });
 
-        //Check for templates that still referencing candidate variants
-
         // Check for any remaining references before deleting variants
         const remainingItems = await tx.orderItem.findMany({
             where: {
@@ -359,16 +357,6 @@ async function main() {
 
         const deletableVariantIds = safeVariantIds.filter(
             id => !referencedVariantIds.has(id)
-        );
-
-        console.log(
-            "Variants that cannot be deleted:",
-            [...referencedVariantIds]
-        );
-
-        console.log(
-            "Variants safe to delete:",
-            deletableVariantIds
         );
 
         await tx.productVariant.deleteMany({

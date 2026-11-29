@@ -34,17 +34,14 @@ export type PopularProduct = {
 };
 
 export type ProductVariantSummary = {
+    name: string;
     presentation: string;
     unitsSold: number;
 };
 
 export type ProductAnnualSummary = {
     product: string;
-    variants: {
-        name: string;
-        presentation: string;
-        unitsSold: number;
-    }[];
+    variants: ProductVariantSummary[];
     totalUnitsSold: number;
     popularMonths: number[];
 };
