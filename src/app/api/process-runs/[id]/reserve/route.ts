@@ -53,7 +53,20 @@ export async function POST(
     }
 
     const materialIds = Array.from(requestedBaseByMaterial.keys());
-    const availability = await getRawMaterialAvailability(materialIds);
+    const [availability, existingForRun] = await Promise.all([
+      getRawMaterialAvailability(materialIds),
+      prisma.materialReservation.findMany({
+        where: { processRunId: runId, status: ReservationStatus.RESERVED },
+        include: { unit: true },
+      }),
+    ]);
+
+    const existingForRunByMaterial = new Map<number, number>();
+    for (const res of existingForRun) {
+      const factor = Number(res.unit?.factorToBase ?? 1);
+      const prev = existingForRunByMaterial.get(res.rawMaterialId) ?? 0;
+      existingForRunByMaterial.set(res.rawMaterialId, prev + Number(res.qty) * factor);
+    }
 
     const insufficient: Array<{
       rawMaterialId: number;
@@ -63,7 +76,8 @@ export async function POST(
     }> = [];
     for (const [rawMaterialId, requestedBase] of requestedBaseByMaterial) {
       const info = availability.get(rawMaterialId);
-      const availableBase = info?.availableBase ?? 0;
+      const availableBase =
+        (info?.availableBase ?? 0) + (existingForRunByMaterial.get(rawMaterialId) ?? 0);
       if (requestedBase > availableBase + EPS) {
         insufficient.push({
           rawMaterialId,
@@ -81,20 +95,25 @@ export async function POST(
       );
     }
 
-    const reservations = await prisma.$transaction(
-      items.map((item) =>
-        prisma.materialReservation.create({
-          data: {
-            processRunId: runId,
-            templateStepId: item.templateStepId,
-            rawMaterialId: item.rawMaterialId,
-            qty: item.qty,
-            unitId: item.unitId,
-            status: ReservationStatus.RESERVED,
-          },
-        })
-      )
-    );
+    const reservations = await prisma.$transaction(async (tx) => {
+      await tx.materialReservation.deleteMany({
+        where: { processRunId: runId, status: ReservationStatus.RESERVED },
+      });
+      return Promise.all(
+        items.map((item) =>
+          tx.materialReservation.create({
+            data: {
+              processRunId: runId,
+              templateStepId: item.templateStepId,
+              rawMaterialId: item.rawMaterialId,
+              qty: item.qty,
+              unitId: item.unitId,
+              status: ReservationStatus.RESERVED,
+            },
+          })
+        )
+      );
+    });
 
     return NextResponse.json(reservations, { status: 201 });
   } catch (error) {

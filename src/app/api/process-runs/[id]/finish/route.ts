@@ -5,6 +5,7 @@ import {
   MovementReason,
   MovementDirection,
   ItemType,
+  ReservationStatus,
 } from "@prisma/client";
 import { idError, notFoundError, serverError } from "@/utils/responses";
 
@@ -89,7 +90,7 @@ export async function POST(
     // Use outputUnitId from body, or variant's contentUnitId, or variant's defaultUnitId
     const outputUnitId = body.outputUnitId ?? variant.contentUnitId ?? variant.defaultUnitId;
 
-    // 1. Update the ProcessRun with results
+    // 1. Update the ProcessRun with results and release any remaining reservations
     const finishedRun = await prisma.processRun.update({
       where: { id: runId },
       data: {
@@ -100,6 +101,11 @@ export async function POST(
         outputUnitId: outputUnitId,
         notes: mergedNotes || null,
       },
+    });
+
+    await prisma.materialReservation.updateMany({
+      where: { processRunId: runId, status: ReservationStatus.RESERVED },
+      data: { status: ReservationStatus.RELEASED, releasedAt: now },
     });
 
     // 2. Find or create InventoryItem for this ProductVariant

@@ -52,6 +52,37 @@ export async function POST(request: NextRequest) {
   } = result.data;
 
   try {
+    const normalizedName = rawMaterialData.name.trim().toLowerCase();
+    const normalizedCode = rawMaterialData.code.trim().toLowerCase();
+    const activeMaterials = await prisma.rawMaterial.findMany({
+      where: { isActive: true },
+      select: { id: true, code: true, name: true },
+    });
+
+    const duplicateByName = activeMaterials.find(
+      (rm) => rm.name.trim().toLowerCase() === normalizedName
+    );
+    if (duplicateByName) {
+      return NextResponse.json(
+        {
+          error: `Ya existe una materia prima llamada "${duplicateByName.name}" (${duplicateByName.code}). Para agregar stock, búscala en Inventario > Materia prima y usa "Agregar stock".`,
+        },
+        { status: 409 }
+      );
+    }
+
+    const duplicateByCode = activeMaterials.find(
+      (rm) => rm.code.trim().toLowerCase() === normalizedCode
+    );
+    if (duplicateByCode) {
+      return NextResponse.json(
+        {
+          error: `Ya existe una materia prima con el código "${duplicateByCode.code}".`,
+        },
+        { status: 409 }
+      );
+    }
+
     const rawMaterial = await prisma.rawMaterial.create({
       data: rawMaterialData,
     });

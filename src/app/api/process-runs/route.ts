@@ -20,7 +20,7 @@ export async function POST(request: Request) {
 
     const template = await prisma.processTemplate.findFirst({
       where: {id: validBody.processTemplateId, isActive: true},
-      include: {templateSteps: true},
+      include: {templateSteps: {orderBy: {position: "asc"}}},
     });
 
     if (!template) {
@@ -51,7 +51,10 @@ export async function POST(request: Request) {
         },
       },
       include: {
-        stepExecutions: {include: {templateStep: true}},
+        stepExecutions: {
+          include: {templateStep: true},
+          orderBy: {templateStep: {position: "asc"}},
+        },
         productVariant: true,
       },
     });

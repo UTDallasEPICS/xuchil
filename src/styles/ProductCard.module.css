@@ -33,12 +33,33 @@
     gap: 2px;
 }
 
+.titleRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
 .name {
     margin: 0;
     font-size: 1rem;
     font-weight: 700;
     color: var(--color-text-dark);
     overflow-wrap: anywhere;
+}
+
+.code {
+    display: inline-flex;
+    align-items: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--color-green-dark);
+    background-color: rgb(var(--rgb-green-light) / 0.14);
+    border: 1px solid rgb(var(--rgb-green-light) / 0.35);
+    border-radius: 6px;
+    padding: 2px 7px;
+    white-space: nowrap;
 }
 
 .presentation {

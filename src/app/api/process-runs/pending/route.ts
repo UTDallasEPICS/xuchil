@@ -26,7 +26,7 @@ export async function GET() {
               },
             },
           },
-          orderBy: { id: "asc" },
+          orderBy: { templateStep: { position: "asc" } },
         },
         materialReservations: {
           include: { rawMaterial: true, unit: true },

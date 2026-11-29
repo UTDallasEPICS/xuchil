@@ -18,9 +18,39 @@ interface ApiVariant {
 
 interface ApiStepExecution {
   id: number;
+  templateStepId?: number;
+  templateStep?: { id: number; position?: number } | null;
   status: string;
   startedAt?: string | null;
 }
+
+interface MaterialAvailabilityEntry {
+  rawMaterialId: number;
+  name: string;
+  availableBase: number;
+  availableInDefaultUnit: number;
+  defaultUnitFactor: number;
+}
+
+interface UnitEntry {
+  id: number;
+  name: string;
+  factorToBase: number;
+}
+
+const formatQty = (value: number) =>
+  Number.isInteger(value) ? String(value) : value.toFixed(3).replace(/\.?0+$/, "");
+
+const findStepExec = (
+  execs: ApiStepExecution[],
+  step: ProcessStep | null,
+  fallbackIndex: number
+) =>
+  (step
+    ? execs.find(
+        (e) => e.templateStepId === step.id || e.templateStep?.id === step.id
+      )
+    : undefined) ?? execs[fallbackIndex];
 
 interface ApiProcessPause {
   startedAt: string;
@@ -93,6 +123,8 @@ const ProcessStepPage = () => {
   const [runHasReservations, setRunHasReservations] = useState(false);
   const [reserveQty, setReserveQty] = useState<Record<string, number>>({});
   const [consumeQty, setConsumeQty] = useState<Record<number, number>>({});
+  const [availabilityByMaterial, setAvailabilityByMaterial] = useState<Record<number, MaterialAvailabilityEntry>>({});
+  const [unitsById, setUnitsById] = useState<Record<number, UnitEntry>>({});
   const [reserving, setReserving] = useState(false);
   const [panelError, setPanelError] = useState<string | null>(null);
 
@@ -105,6 +137,7 @@ const ProcessStepPage = () => {
     let mounted = true;
 
     async function load() {
+      if (mounted) setPanelError(null);
       // stepId from URL is a 1-based position number (1, 2, 3...)
       const stepPosition = parseInt((stepId as string) || "1", 10);
       const positionIndex = stepPosition - 1; // convert to 0-based
@@ -206,6 +239,9 @@ const ProcessStepPage = () => {
         setTemplateId(chosenTemplateId);
       }
 
+      const safeIndex = Math.max(0, Math.min(positionIndex, allSteps.length - 1));
+      const activeStep = allSteps[safeIndex] || null;
+
       // Active process run for this variant+template (resolved above).
       const foundRun = activeRun;
       if (foundRun) {
@@ -213,9 +249,8 @@ const ProcessStepPage = () => {
           setProcessRunId(activeRun.id);
         }
         {
-          // Step executions are ordered by id (same order as template steps)
           const orderedExecs = [...(activeRun.stepExecutions || [])];
-          const stepExec = orderedExecs[positionIndex];
+          const stepExec = findStepExec(orderedExecs, activeStep, safeIndex);
 
           if (stepExec && mounted) {
             stepExecIdRef.current = stepExec.id;
@@ -249,10 +284,38 @@ const ProcessStepPage = () => {
         setHasStarted(false);
       }
 
-      if (!mounted) return;
+      const materialIds = Array.from(
+        new Set(allSteps.flatMap((s) => (s.materials ?? []).map((m) => m.rawMaterialId)))
+      );
+      if (materialIds.length > 0) {
+        try {
+          const [availRes, unitsRes] = await Promise.all([
+            fetch(`/api/raw-materials/availability?ids=${materialIds.join(",")}`, {
+              credentials: "include",
+            }),
+            fetch("/api/units", { credentials: "include" }),
+          ]);
+          if (availRes.ok && mounted) {
+            const availList: MaterialAvailabilityEntry[] = await availRes.json();
+            const map: Record<number, MaterialAvailabilityEntry> = {};
+            for (const entry of availList) map[entry.rawMaterialId] = entry;
+            setAvailabilityByMaterial(map);
+          }
+          if (unitsRes.ok && mounted) {
+            const unitList: Array<{ id: number; name: string; factorToBase?: number | string }> =
+              await unitsRes.json();
+            const uMap: Record<number, UnitEntry> = {};
+            for (const u of unitList) {
+              uMap[u.id] = { id: u.id, name: u.name, factorToBase: Number(u.factorToBase ?? 1) };
+            }
+            setUnitsById(uMap);
+          }
+        } catch {
+          // Best-effort availability hints; server still enforces stock on reserve/start.
+        }
+      }
 
-      const safeIndex = Math.max(0, Math.min(positionIndex, allSteps.length - 1));
-      const activeStep = allSteps[safeIndex] || null;
+      if (!mounted) return;
 
       // Default quantities for the reservation panel (suggested per template).
       const rq: Record<string, number> = {};
@@ -356,8 +419,64 @@ const ProcessStepPage = () => {
     setPanelError(null);
     setReserving(true);
     try {
+      const items: Array<{ templateStepId: number; rawMaterialId: number; qty: number; unitId: number }> = [];
+      for (const s of steps) {
+        for (const m of s.materials ?? []) {
+          const qty = reserveQty[`${s.id}:${m.rawMaterialId}`] ?? m.qtyPerUnitOutput;
+          if (qty > 0) items.push({ templateStepId: s.id, rawMaterialId: m.rawMaterialId, qty, unitId: m.unitId });
+        }
+      }
+
       let runId = processRunId;
-      let createdStepExecs: ApiStepExecution[] | null = null;
+      if (items.length > 0 && !runId) {
+        const materialIds = Array.from(new Set(items.map((item) => item.rawMaterialId)));
+        const availRes = await fetch(`/api/raw-materials/availability?ids=${materialIds.join(",")}`, {
+          credentials: "include",
+        });
+        if (availRes.ok) {
+          const availList: MaterialAvailabilityEntry[] = await availRes.json();
+          const freshMap: Record<number, MaterialAvailabilityEntry> = {};
+          for (const entry of availList) freshMap[entry.rawMaterialId] = entry;
+          setAvailabilityByMaterial(freshMap);
+
+          let unitLookup = unitsById;
+          if (Object.keys(unitLookup).length === 0) {
+            const uRes = await fetch("/api/units", { credentials: "include" });
+            if (uRes.ok) {
+              const uList: Array<{ id: number; name: string; factorToBase?: number | string }> =
+                await uRes.json();
+              unitLookup = {};
+              for (const u of uList) {
+                unitLookup[u.id] = { id: u.id, name: u.name, factorToBase: Number(u.factorToBase ?? 1) };
+              }
+              setUnitsById(unitLookup);
+            }
+          }
+
+          if (Object.keys(unitLookup).length > 0) {
+            const requestedByMaterial = new Map<number, number>();
+            for (const item of items) {
+              const factor = unitLookup[item.unitId]?.factorToBase ?? 1;
+              requestedByMaterial.set(
+                item.rawMaterialId,
+                (requestedByMaterial.get(item.rawMaterialId) ?? 0) + item.qty * factor
+              );
+            }
+            const insufficientNames: string[] = [];
+            for (const [rawMaterialId, requestedBase] of requestedByMaterial) {
+              const avail = freshMap[rawMaterialId];
+              const availableBase = avail?.availableBase ?? 0;
+              if (requestedBase > availableBase + 1e-9) {
+                insufficientNames.push(avail?.name ?? `Materia prima ${rawMaterialId}`);
+              }
+            }
+            if (insufficientNames.length > 0) {
+              throw new Error(`Materia prima insuficiente: ${insufficientNames.join(", ")}.`);
+            }
+          }
+        }
+      }
+
       if (!runId) {
         const numericVariantId = parseInt(variantId as string, 10);
         const runRes = await fetch("/api/process-runs", {
@@ -372,15 +491,12 @@ const ProcessStepPage = () => {
         }
         const newRun = await runRes.json();
         runId = newRun.id;
-        createdStepExecs = newRun.stepExecutions || [];
         setProcessRunId(newRun.id);
-      }
-
-      const items: Array<{ templateStepId: number; rawMaterialId: number; qty: number; unitId: number }> = [];
-      for (const s of steps) {
-        for (const m of s.materials ?? []) {
-          const qty = reserveQty[`${s.id}:${m.rawMaterialId}`] ?? m.qtyPerUnitOutput;
-          if (qty > 0) items.push({ templateStepId: s.id, rawMaterialId: m.rawMaterialId, qty, unitId: m.unitId });
+        const createdStepExecs: ApiStepExecution[] = newRun.stepExecutions || [];
+        const stepExec = findStepExec(createdStepExecs, currentStep, stepIndex);
+        if (stepExec) {
+          stepExecIdRef.current = stepExec.id;
+          setStepExecutionId(stepExec.id);
         }
       }
 
@@ -403,13 +519,6 @@ const ProcessStepPage = () => {
         }
       }
 
-      if (createdStepExecs) {
-        const stepExec = createdStepExecs[stepIndex];
-        if (stepExec) {
-          stepExecIdRef.current = stepExec.id;
-          setStepExecutionId(stepExec.id);
-        }
-      }
       setRunHasReservations(true);
       setStepStatus("PENDING");
       if (currentStep) setConsumeQty(reserveStepQty(currentStep));
@@ -440,7 +549,7 @@ const ProcessStepPage = () => {
   }
 
   const handleChronometerStart = async () => {
-    setHasStarted(true);
+    setPanelError(null);
 
     if (!stepExecIdRef.current && templateId) {
       try {
@@ -454,15 +563,20 @@ const ProcessStepPage = () => {
         if (res.ok) {
           const newRun = await res.json();
           setProcessRunId(newRun.id);
-          const orderedExecs = newRun.stepExecutions || [];
-          const stepExec = orderedExecs[stepIndex];
+          const orderedExecs: ApiStepExecution[] = newRun.stepExecutions || [];
+          const stepExec = findStepExec(orderedExecs, currentStep, stepIndex);
           if (stepExec) {
             stepExecIdRef.current = stepExec.id;
             setStepExecutionId(stepExec.id);
             setStepStatus("PENDING");
-            const result = await callStepActionDirect(stepExec.id, "start");
-            if (result.ok) setStepStatus("IN_PROGRESS");
-            else setPanelError(result.error);
+            const body = consumeBody(currentStep, consumeQty);
+            const result = await callStepActionDirect(stepExec.id, "start", body);
+            if (result.ok) {
+              setHasStarted(true);
+              setStepStatus("IN_PROGRESS");
+            } else {
+              setPanelError(result.error);
+            }
           }
         } else {
           setPanelError("No se pudo crear el proceso.");
@@ -474,8 +588,12 @@ const ProcessStepPage = () => {
     } else if (stepStatus === "PENDING") {
       const body = consumeBody(currentStep, consumeQty);
       const result = await callStepAction("start", body);
-      if (result.ok) setStepStatus("IN_PROGRESS");
-      else setPanelError(result.error);
+      if (result.ok) {
+        setHasStarted(true);
+        setStepStatus("IN_PROGRESS");
+      } else {
+        setPanelError(result.error);
+      }
     }
   };
 
@@ -573,25 +691,41 @@ const ProcessStepPage = () => {
               </div>
             </div>
             {steps.map((s) =>
-              (s.materials ?? []).map((m) => (
-                <div key={`${s.id}:${m.rawMaterialId}`} className={styles.panelRow}>
-                  <span className={styles.panelLabel}>{`${s.title}: ${m.name}`}</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.001"
-                    className={styles.qtyInput}
-                    value={reserveQty[`${s.id}:${m.rawMaterialId}`] ?? m.qtyPerUnitOutput}
-                    onChange={(e) =>
-                      setReserveQty((prev) => ({
-                        ...prev,
-                        [`${s.id}:${m.rawMaterialId}`]: Math.max(0, parseFloat(e.target.value) || 0),
-                      }))
-                    }
-                  />
-                  <span className={styles.unitTag}>{m.unitName}</span>
-                </div>
-              ))
+              (s.materials ?? []).map((m) => {
+                const avail = availabilityByMaterial[m.rawMaterialId];
+                const stepUnitFactor = unitsById[m.unitId]?.factorToBase ?? 1;
+                const availableInStepUnit =
+                  avail && stepUnitFactor > 0 ? avail.availableBase / stepUnitFactor : null;
+                const requested = reserveQty[`${s.id}:${m.rawMaterialId}`] ?? m.qtyPerUnitOutput;
+                const isLow =
+                  availableInStepUnit != null && requested > availableInStepUnit + 1e-9;
+                return (
+                  <div key={`${s.id}:${m.rawMaterialId}`} className={styles.panelRow}>
+                    <div className={styles.panelLabelGroup}>
+                      <span className={styles.panelLabel}>{`${s.title}: ${m.name}`}</span>
+                      {availableInStepUnit != null && (
+                        <span className={`${styles.stockHint} ${isLow ? styles.stockHintLow : ""}`}>
+                          {`Disponible: ${formatQty(Math.max(0, availableInStepUnit))} ${m.unitName}`}
+                        </span>
+                      )}
+                    </div>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.001"
+                      className={styles.qtyInput}
+                      value={requested}
+                      onChange={(e) =>
+                        setReserveQty((prev) => ({
+                          ...prev,
+                          [`${s.id}:${m.rawMaterialId}`]: Math.max(0, parseFloat(e.target.value) || 0),
+                        }))
+                      }
+                    />
+                    <span className={styles.unitTag}>{m.unitName}</span>
+                  </div>
+                );
+              })
             )}
             {panelError ? <p className={styles.panelError}>{panelError}</p> : null}
             <button

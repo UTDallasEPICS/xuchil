@@ -3,6 +3,7 @@ import {
   ItemType,
   MovementDirection,
   MovementReason,
+  ProcessStatus,
   ReservationStatus,
 } from "@prisma/client";
 import { EPS } from "@/lib/availability";
@@ -103,6 +104,11 @@ export async function consumeForStep(
         rawMaterialId,
         status: ReservationStatus.RESERVED,
         id: { not: reservation.id },
+        processRun: {
+          status: {
+            in: [ProcessStatus.PLANNED, ProcessStatus.IN_PROGRESS, ProcessStatus.PAUSED],
+          },
+        },
       },
       include: { unit: true },
     });

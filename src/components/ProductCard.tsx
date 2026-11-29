@@ -4,6 +4,7 @@ import styles from '@/styles/ProductCard.module.css';
 export interface ProductCardProps {
   photo: string;
   name: string;
+  code?: string;
   presentation?: string;
   quantity: number | string;
   units: string;
@@ -14,6 +15,7 @@ export interface ProductCardProps {
 const ProductCard: React.FC<ProductCardProps> = ({
   photo,
   name,
+  code,
   presentation,
   quantity,
   units,
@@ -23,7 +25,10 @@ const ProductCard: React.FC<ProductCardProps> = ({
   <div className={styles.card} onClick={onClick}>
     <img src={photo} alt={name} className={styles.photo} />
     <div className={styles.info}>
-      <h3 className={styles.name}>{name}</h3>
+      <div className={styles.titleRow}>
+        <h3 className={styles.name}>{name}</h3>
+        {!!code && <span className={styles.code}>{code}</span>}
+      </div>
       {!!presentation && (
         <p className={styles.presentation}>{presentation}</p>
       )}

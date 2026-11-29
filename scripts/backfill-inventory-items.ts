@@ -2,19 +2,24 @@ import prisma from "../src/lib/db";
 import { ItemType } from "@prisma/client";
 
 /**
- * Creates missing InventoryItem rows for product variants that don't have one
- * yet, so they appear in the products inventory even with zero stock.
- * Idempotent: skips variants that already have a PRODUCT inventory item.
+ * Creates missing InventoryItem rows for active product variants and raw materials
+ * that don't have one yet, so they appear in inventory even with zero stock.
+ * Idempotent: skips items that already have an InventoryItem row.
  */
 async function main() {
-  const variants = await prisma.productVariant.findMany({
-    where: { isActive: true },
-    include: { inventoryItems: true },
-  });
+  const [variants, rawMaterials] = await Promise.all([
+    prisma.productVariant.findMany({
+      where: { isActive: true, inventoryItems: { none: {} } },
+      select: { id: true, defaultUnitId: true },
+    }),
+    prisma.rawMaterial.findMany({
+      where: { isActive: true, inventoryItems: { none: {} } },
+      select: { id: true, defaultUnitId: true },
+    }),
+  ]);
 
-  let created = 0;
+  let createdProducts = 0;
   for (const variant of variants) {
-    if (variant.inventoryItems.length > 0) continue;
     await prisma.inventoryItem.create({
       data: {
         itemType: ItemType.PRODUCT,
@@ -22,10 +27,24 @@ async function main() {
         defaultUnitId: variant.defaultUnitId ?? null,
       },
     });
-    created += 1;
+    createdProducts += 1;
   }
 
-  console.log(`Backfill complete. Created ${created} inventory item(s).`);
+  let createdRaw = 0;
+  for (const rawMaterial of rawMaterials) {
+    await prisma.inventoryItem.create({
+      data: {
+        itemType: ItemType.RAW,
+        rawMaterialId: rawMaterial.id,
+        defaultUnitId: rawMaterial.defaultUnitId ?? null,
+      },
+    });
+    createdRaw += 1;
+  }
+
+  console.log(
+    `Backfill complete. Created ${createdProducts} product inventory item(s) and ${createdRaw} raw material inventory item(s).`
+  );
 }
 
 main()

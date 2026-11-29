@@ -1,5 +1,5 @@
 import prisma from "@/lib/db";
-import { ReservationStatus } from "@prisma/client";
+import { ProcessStatus, ReservationStatus } from "@prisma/client";
 
 export interface MaterialAvailability {
   rawMaterialId: number;
@@ -37,7 +37,14 @@ export async function getRawMaterialAvailability(
         include: { inventoryLots: { include: { unit: true } } },
       },
       materialReservations: {
-        where: { status: ReservationStatus.RESERVED },
+        where: {
+          status: ReservationStatus.RESERVED,
+          processRun: {
+            status: {
+              in: [ProcessStatus.PLANNED, ProcessStatus.IN_PROGRESS, ProcessStatus.PAUSED],
+            },
+          },
+        },
         include: { unit: true },
       },
     },

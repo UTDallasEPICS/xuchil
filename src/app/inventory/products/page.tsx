@@ -14,6 +14,7 @@ import { useRouter } from "next/navigation";
 type InventoryProductRow = {
     id: number;
     name: string;
+    code?: string;
     image: string;
     presentation: string;
     quantity: number;
@@ -33,7 +34,7 @@ interface ProductInventoryItem {
         name?: string | null;
         presentation?: string | null;
         defaultUnit?: { name?: string | null } | null;
-        product?: { name?: string | null } | null;
+        product?: { name?: string | null; sku?: string | null } | null;
     } | null;
 }
 
@@ -62,9 +63,11 @@ export default function ProductsInventoryPage() {
                     item.inventoryLots?.[0]?.unit?.name ||
                     "";
 
+                const sku = item.productVariant?.product?.sku?.trim();
                 return {
                     id: item.id,
                     name: item.productVariant?.product?.name ?? "Producto",
+                    code: sku ? `SKU: ${sku}` : undefined,
                     image: item.productVariant?.imageUrl ?? "/globe.svg",
                     presentation: item.productVariant?.name ?? item.productVariant?.presentation ?? "",
                     quantity: qty,
@@ -84,8 +87,11 @@ export default function ProductsInventoryPage() {
 
     const visible = useMemo(() => {
         const term = search.trim().toLowerCase();
-        const list = products.filter((item) =>
-            item.name.toLowerCase().includes(term)
+        const list = products.filter(
+            (item) =>
+                item.name.toLowerCase().includes(term) ||
+                item.presentation.toLowerCase().includes(term) ||
+                (item.code ?? "").toLowerCase().includes(term)
         );
 
         return [...list].sort((a, b) => {

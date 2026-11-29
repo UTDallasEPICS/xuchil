@@ -18,7 +18,7 @@ export async function GET(
         productVariant: true,
         stepExecutions: {
           include: { templateStep: true, worker: true },
-          orderBy: { id: "asc" },
+          orderBy: { templateStep: { position: "asc" } },
         },
       },
     });

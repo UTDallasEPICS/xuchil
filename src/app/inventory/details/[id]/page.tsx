@@ -8,6 +8,7 @@ import styles from "./DetailPage.module.css";
 type DetailItem = {
   itemType: "RAW" | "PRODUCT";
   name: string;
+  code?: string;
   presentation?: string;
   quantity: number;
   units: string;
@@ -25,12 +26,13 @@ interface InventoryDetailResponse {
   defaultUnitId?: number | null;
   rawMaterial?: {
     defaultUnitId?: number | null;
+    code?: string | null;
     name?: string | null;
     defaultUnit?: { name?: string | null } | null;
   } | null;
   productVariant?: {
     defaultUnitId?: number | null;
-    product?: { name?: string | null } | null;
+    product?: { name?: string | null; sku?: string | null } | null;
     name?: string | null;
     presentation?: string | null;
     defaultUnit?: { name?: string | null } | null;
@@ -98,12 +100,19 @@ export default function InventoryDetailPage() {
       data.inventoryLots?.[0]?.unitId ??
       null;
 
+    const sku = data.productVariant?.product?.sku?.trim();
+    const rawCode = data.rawMaterial?.code?.trim();
+
     const mappedItem: DetailItem = {
       itemType: data.itemType === "RAW" ? "RAW" : "PRODUCT",
       name:
         data.itemType === "RAW"
           ? data.rawMaterial?.name ?? "Materia prima"
           : data.productVariant?.product?.name ?? "Producto",
+      code:
+        data.itemType === "RAW"
+          ? rawCode ? `Código: ${rawCode}` : undefined
+          : sku ? `SKU: ${sku}` : undefined,
       presentation:
         data.itemType === "RAW"
           ? undefined
@@ -212,6 +221,7 @@ export default function InventoryDetailPage() {
       <header className={styles.head}>
         <div className={styles.headText}>
           <h1 className={styles.title}>{item.name}</h1>
+          {!!item.code && <span className={styles.codeBadge}>{item.code}</span>}
           {!!item.presentation && (
             <p className={styles.presentation}>{item.presentation}</p>
           )}

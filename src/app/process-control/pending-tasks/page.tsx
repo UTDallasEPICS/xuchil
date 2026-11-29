@@ -10,7 +10,7 @@ interface PendingStep {
   id: number;
   status: string;
   startedAt?: string | null;
-  templateStep?: { name?: string | null } | null;
+  templateStep?: { name?: string | null; position?: number | null } | null;
   worker?: { fullName?: string | null } | null;
   stepParticipants?: Array<{ worker?: { fullName?: string | null } | null }>;
 }
@@ -39,7 +39,9 @@ const PendingTasksPage = () => {
       if (!mounted) return;
 
       const mapped: PendingTask[] = data.map((run) => {
-        const orderedSteps = [...(run.stepExecutions || [])];
+        const orderedSteps = [...(run.stepExecutions || [])].sort(
+          (a, b) => (a.templateStep?.position ?? a.id) - (b.templateStep?.position ?? b.id)
+        );
         const allStepsDone =
           orderedSteps.length > 0 &&
           orderedSteps.every((step) => step.status === "DONE");

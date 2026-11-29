@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client'
+import { ItemType, PrismaClient } from '@prisma/client'
 
 const prisma = new PrismaClient()
 
@@ -81,6 +81,20 @@ async function main() {
     ]
   });
   console.log('  Materias primas');
+
+  await prisma.inventoryItem.createMany({
+    data: [
+      { id: 1, itemType: ItemType.RAW, rawMaterialId: 1, defaultUnitId: 1 },
+      { id: 2, itemType: ItemType.RAW, rawMaterialId: 2, defaultUnitId: 1 },
+      { id: 3, itemType: ItemType.RAW, rawMaterialId: 3, defaultUnitId: 1 },
+      { id: 4, itemType: ItemType.RAW, rawMaterialId: 4, defaultUnitId: 1 },
+      { id: 5, itemType: ItemType.RAW, rawMaterialId: 5, defaultUnitId: 1 },
+      { id: 6, itemType: ItemType.RAW, rawMaterialId: 6, defaultUnitId: 1 },
+      { id: 7, itemType: ItemType.RAW, rawMaterialId: 7, defaultUnitId: 1 },
+      { id: 8, itemType: ItemType.RAW, rawMaterialId: 8, defaultUnitId: 1 },
+    ]
+  });
+  console.log('  Items de inventario (materias primas)');
 
   console.log(`Seeding minimum data completed!`);
 }
