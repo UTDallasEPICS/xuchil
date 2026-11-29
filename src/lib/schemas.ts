@@ -247,6 +247,20 @@ export const processPauseSchema = z.strictObject({
     reason: z.string(typeError("reason", "string")).optional().nullable(),
 })
 
+export const shiftCorrectionSchema = z.strictObject({
+    startedAt: z.iso.datetime({ error: "La hora de entrada no es válida." }).optional(),
+    endedAt: z.union(
+        [z.iso.datetime(), z.null()],
+        { error: "La hora de salida no es válida." },
+    ).optional(),
+    reason: z.string({ error: "El motivo de la corrección es obligatorio." })
+        .trim()
+        .min(1, "El motivo de la corrección es obligatorio."),
+}).refine(
+    (data) => data.startedAt !== undefined || data.endedAt !== undefined,
+    { message: "Indica la hora de entrada o de salida." }
+);
+
 export const adminCreateSchema = z.strictObject({
   email: z.string(requiredError("email")).email(typeError("email", "email")),
   password: z.string(requiredError("password")).min(8, "password must be at least 8 characters")
