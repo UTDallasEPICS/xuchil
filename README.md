@@ -1,5 +1,93 @@
 # Xuchil
 
+Xuchil is a production-floor app for a food workshop. It tracks raw materials and finished goods, runs products through configured process steps, records orders and deliveries, and keeps worker attendance and production history in one place.
+
+## Users and roles
+
+Sign-in is an email and password stored in this app. There is no external identity provider.
+
+Two flags decide what someone can do:
+
+- **Administrator** (`AuthUser.isAdmin`). Manages users, sees workshop-wide analytics, downloads annual reports, and can correct attendance.
+- **Worker**. Uses process control, the logbook, inventory, orders, and their own attendance. Sees only their own task stats. Cannot open `/reports`.
+
+A worker can be permanent or temporary. Temporary workers have an end date (`expiresAt`) shown on their profile.
+
+Workers who are not clocked in, or who left a shift open from a previous day, can read data and use attendance. They cannot create or change other records until that shift is fixed. An administrator adjusts a previous day's open shift.
+
+## Functional requirements
+
+### Login (`/login`)
+
+- Sign in with email and password.
+- A forgotten password tells the user to ask an administrator. The app does not email a reset link.
+- `/` redirects to `/login`.
+
+### Process control (`/process-control`)
+
+- See production runs that are in progress or paused, and open the current step.
+- **Nueva producción** (`/process-control/new-production`): pick a product, a variant, and a process template, then walk the steps and record results.
+- **Tareas pendientes** (`/process-control/pending-tasks`): resume a run already started.
+- **Plantillas de proceso** (`/process-control/templates`): view and edit configured processes.
+- **Nuevo proceso** (`/process-control/new-process`): create a process template and its steps.
+- **Tiempos de ciclo** (`/process-control/cycle-times`): review how long completed productions took.
+
+### Logbook (`/logbook`)
+
+- List completed process runs and tasks, and filter them.
+- **Detalle** (`/logbook/detail-process`): open one run or step and see who did it, when, and how long it took.
+
+### Inventory (`/inventory`)
+
+- **Productos** (`/inventory/products`): search and sort finished-goods stock. `/inventory` opens this page.
+- **Materia prima** (`/inventory/raw`): search and sort raw-material stock.
+- **Nuevo producto**, **nuevo producto base**, and **nueva materia prima**: register a product variant, a base product, or a raw material.
+- **Detalle** (`/inventory/details/[id]`): open one inventory item.
+
+Product SKUs and raw-material codes come from counters stored in the database. Restarting the server does not reset them.
+
+### Orders (`/orders`)
+
+- **Entregas** (`/orders/deliveries`): list orders and filter by status, date, and delivery type. `/orders` opens this page.
+- **Nuevo pedido** (`/orders/deliveries/new-order`): create an order.
+- **Pedido** (`/orders/deliveries/[orderId]`): view one order. **Editar** updates it.
+- **Calendario** (`/orders/calendar`): see orders on a month calendar and open or create one from a day.
+
+### Attendance (`/attendance`)
+
+- Clock in and clock out.
+- Review shift history.
+- Administrators can correct a shift and must record a reason.
+
+### Profile (`/user`)
+
+- View name, job role, email, phone, and temporary end date.
+- Edit the profile (`/edit_user`) and sign out.
+- Administrators also open user management (`/create_user`), analytics, and reports from this page.
+
+### Analytics (`/analytics`)
+
+- Administrators see task counts, orders, inventory (low stock and upcoming expiry), and production waste.
+- Workers see only their own task counts.
+
+### Reports (`/reports`)
+
+- Administrators download an annual report PDF. Other users are sent away from this page.
+
+## Third-party integrations
+
+This project does not use Auth0, Stripe, HubSpot, or another outside service for login, payments, or CRM. Accounts, sessions, and the annual report PDF are handled in the app. Browser tests run locally with Selenium. See `SELENIUM_QUICKSTART.md`.
+
+## Tech stack
+
+Next.js (React) and TypeScript. The interface and the API are one app.
+
+- **Database:** SQLite with Prisma
+- **Other packages:** Zod, bcrypt, jose (login sessions), pdf-lib (report PDFs)
+- **Tools:** Node.js 24, pnpm, Selenium for browser tests
+
+Docker is not used.
+
 ## Prerequisites
 
 In order to run this project, a few technologies are required:
@@ -18,7 +106,7 @@ On windows, you can install node from the [Node.js downloads page](https://nodej
 
 :warning: If shown a check box to install "tools for native modules" make sure you check the box before clicking next :warning:
 
-Once the installation is finished (and you have restarted you computer if prompted), you can continue to [installing Docker](#installing-docker).
+Once the installation is finished (and you have restarted your computer if prompted), you can continue to [installing pnpm](#installing-pnpm).
 
 #### Node for Mac/Linux
 
@@ -38,61 +126,96 @@ These commands do the following:
 
 This completes your installation of Node!
 
-### Installing pnpm (recommended/optional)
+### Installing pnpm
 
-pnpm is an improved version of the Node Package Manager (npm). Though not required, it is highly recommended that you install it. You can install it using the following command in your terminal/powershell after node has been installed
+pnpm is required. The setup commands below use it, including `pnpm prisma` and `pnpm db:attendance-index`. Install it after Node.js:
 
 ```bash
 npm install -g pnpm
 ```
 
-If you choose to install pnpm, then you can substitute all usage of 'npm' with 'pnpm' and all usage of 'npx' with 'pnpx'. Additionally, you can create an alias in your `.bashrc` (Linux) or `.zshrc` (Mac) files. This will mean that when you type in npm or npx, pnpm and pnpx will be substituted. Use the following commands to add the aliases to the corresponding file:
+Optional: alias `npm` and `npx` to pnpm in your home shell config.
 
 ```bash
 # Linux
-echo 'alias npm="pnpm"' >> .bashrc
+echo 'alias npm="pnpm"' >> ~/.bashrc
 
 # Mac
-echo 'alias npm="pnpm"' >> .zshrc
+echo 'alias npm="pnpm"' >> ~/.zshrc
 ```
 
 ## Running This Project
 
-Make sure dependencies are installed:
+These steps assume Node.js and pnpm are already installed.
+
+### Environment
+
+Copy [`.env.example`](.env.example) to `.env` and set a long random `SESSION_SECRET`. The app will not start without it. Leave `DATABASE_URL` as `file:./dev.db` for local SQLite.
+
+Optional:
+
+- `CORS_ALLOWED_ORIGINS`: only if a browser on another origin calls `/api`. Leave it unset for normal local use.
+- `SESSION_COOKIE_NAME`: only if two copies of the app run on the same host and must not share a login cookie. The default name is `session`.
+- `BROWSER`: `edge` or `chrome`, used by the Selenium tests only.
+
+### Database
+
+From the project root:
+
 ```bash
-npm install
-# or
 pnpm install
-# remember to run pnpm post install scripts if prompted
+pnpm prisma generate
+pnpm prisma db push
+pnpm db:attendance-index
+pnpm prisma:seed:clean
 ```
 
-First, run the development server:
+`pnpm install` also runs `prisma generate`. `db push` creates or updates the SQLite file from `prisma/schema.prisma`. There is no `prisma/migrations` folder. `db:attendance-index` adds the rule that a worker can have only one open shift.
+
+`pnpm prisma:seed:clean` loads units, the two job roles, and one administrator. It clears existing application data first.
+
+One command does install, schema, attendance index, clean seed, and starts the dev server:
 
 ```bash
-npm run dev
-# or
+pnpm clean:init:start
+```
+
+If dependencies are already installed:
+
+```bash
+pnpm clean:init:offline:start
+```
+
+For demo products, processes, orders, and attendance instead of the empty workshop, use `pnpm prisma:seed:demo` or `pnpm demo:init:start`.
+
+### Authentication
+
+After the clean seed, sign in at [http://localhost:3000](http://localhost:3000) with:
+
+- Email: `admin@xuchil.com`
+- Password: `Admin123`
+
+Create more users from **Gestión de usuarios** while signed in as that administrator, or from the terminal with `pnpm user:create`. An administrator resets a forgotten password with `pnpm tsx scripts/reset-password.ts`.
+
+### Start the dev server
+
+If the database is already initialized:
+
+```bash
 pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
+
+## Migration
+
+No import from a partner system is required. Apply the schema and seeds the same way as in [Running This Project](#running-this-project). Commands in `scripts/` maintain users and inventory. They do not load outside data. See `scripts/README.md`.
 
 ## Production Deployment
 
-Copy [`.env.example`](.env.example) to `.env.local` (local) or configure the same variables in your hosting provider.
+This repository does not configure AWS, Azure, or another cloud provider. `Procfile` runs a release command (schema and attendance index) and a web process (`pnpm start`). Point `DATABASE_URL` at a persistent path so the SQLite file, including stock counters, survives restarts.
 
-Required variables:
-
-- `SESSION_SECRET`: long random secret shared by every running instance.
-- `DATABASE_URL`: defaults to `file:./dev.db` for SQLite. On ephemeral hosts, point this to a persistent path or mounted volume.
-
-Los SKU de productos y códigos de materias primas se reservan en la base de
-datos mediante contadores persistentes. Por eso no se reinician al levantar
-de nuevo el servidor; en despliegues con SQLite es necesario usar una ruta o
-volumen persistente para `DATABASE_URL`.
-
-Optional variables:
-
-- `CORS_ALLOWED_ORIGINS`: comma-separated allowlist for cross-origin browser clients. Leave unset when the UI and `/api` are served from the same origin.
+Copy [`.env.example`](.env.example) to `.env`, or set the same variables on the host. Prisma reads `.env` and does not read `.env.local`. `SESSION_SECRET` must be the same on every instance. On a host with a temporary disk, do not leave `DATABASE_URL` on the default `file:./dev.db`. `CORS_ALLOWED_ORIGINS` is the same optional setting as in [Environment](#environment).
 
 Recommended startup on a fresh host:
 
@@ -100,6 +223,7 @@ Recommended startup on a fresh host:
 pnpm install
 pnpm prisma generate
 pnpm prisma db push
+pnpm db:attendance-index
 pnpm prisma:seed:clean
 pnpm build
 pnpm start
@@ -152,6 +276,3 @@ To learn more about Prisma, take a look at the following resources:
 - [Prisma Documentation](https://www.prisma.io/docs)
 - [Learn Prisma](https://www.prisma.io/learn)
 - [Official Prisma Examples](https://github.com/prisma/prisma-examples)
-
-
-This is a Next.js, Prisma, and SQLite project based on the UTDEpics Next.js template
